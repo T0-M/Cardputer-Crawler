@@ -63,6 +63,7 @@ int main(int argc, char **argv) {
         render_frame(&g, FB);
         plat_present(&FB[0][0], render_palette(), SCR_W, SCR_H);
         int k = plat_getkey();
+        if (k == KEY_QUIT) break;          /* signal, or every input gone */
         game_command(&g, keymap_command(k));
     }
     plat_quit();

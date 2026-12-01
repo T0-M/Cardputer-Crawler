@@ -2,18 +2,31 @@
 # Build static framebuffer binaries and wrap them in .deb packages.
 # usage: sh tools/mkdeb.sh VERSION   (needs aarch64-linux-gnu-gcc / arm-linux-gnueabihf-gcc and dpkg-deb)
 set -e
-VER=${1:-0.2.0}
+VER=${1:-0.2.1}
 PKG=cardputer-crawler
 SRC="src/core/game.c src/core/monst.c src/core/rng.c src/render/noise.c src/render/palette.c src/render/view3d.c src/render/ui.c src/keymap.c src/main.c"
 mkdir -p dist
 build() {   # arch cc cflags
     arch=$1; cc=$2; shift 2
     root=$(mktemp -d); chmod 755 "$root"
-    mkdir -p "$root/DEBIAN" "$root/usr/games" "$root/usr/share/doc/$PKG"
+    mkdir -p "$root/DEBIAN" "$root/usr/games" "$root/usr/share/doc/$PKG" \
+             "$root/usr/share/APPLaunch/applications" "$root/usr/share/APPLaunch/share/images"
     $cc -std=c11 -O2 -Wall -Wextra -static "$@" -o "$root/usr/games/$PKG" $SRC src/platform/fbdev.c -lm
     $cc -std=c11 -O2 -Wall -Wextra -static "$@" -o "$root/usr/games/$PKG-headless" $SRC src/platform/null.c -lm
     cp README.md "$root/usr/share/doc/$PKG/"
     cp docs/*.md "$root/usr/share/doc/$PKG/" 2>/dev/null || true
+    # CardputerZero launcher (APPLaunch) entry: it scans applications/*.desktop every few seconds
+    cp assets/icon_100.png "$root/usr/share/APPLaunch/share/images/$PKG.png"
+    cp assets/icon_80.png "$root/usr/share/APPLaunch/share/images/${PKG}_80.png"
+    cat > "$root/usr/share/APPLaunch/applications/$PKG.desktop" <<DESK
+[Desktop Entry]
+Type=Application
+Name=Crawler
+Exec=/usr/games/$PKG
+Icon=share/images/$PKG.png
+Terminal=false
+DESK
+    chmod 644 "$root/usr/share/APPLaunch/applications/$PKG.desktop" "$root"/usr/share/APPLaunch/share/images/*.png
     cat > "$root/DEBIAN/control" <<CTRL
 Package: $PKG
 Version: $VER
@@ -23,7 +36,8 @@ Section: games
 Priority: optional
 Description: First-person NetHack-style dungeon crawler for the CardputerZero
  Development build (Milestone 2: renderer, turn engine and combat).
- Draws straight to the Linux framebuffer; run it from the device console.
+ Draws straight to the LCD framebuffer and reads the built-in keyboard.
+ Start it from the launcher (Crawler) or from a shell.
 CTRL
     chmod 755 "$root/usr/games/$PKG" "$root/usr/games/$PKG-headless"
     dpkg-deb --root-owner-group --build "$root" "dist/${PKG}_${VER}_${arch}.deb" >/dev/null

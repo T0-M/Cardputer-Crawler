@@ -13,9 +13,11 @@ make desktop
 
 # device: build on the CardputerZero itself (needs gcc + make, no other libraries)
 make device
-./bin/crawler-fb         # run from the device console, not over SSH inside X
-#   CRAWLER_FB=/dev/fb1 ./bin/crawler-fb   if the LCD is not fb0
+./bin/crawler-fb         # draws on the LCD, reads the built-in keyboard (evdev) and the terminal
+#   CRAWLER_DEBUG=1 ./bin/crawler-fb        logs the framebuffer, keyboards and key codes to stderr
+#   CRAWLER_FB=/dev/fbN, CRAWLER_KBD=/dev/input/eventN   override what it picks
 #   or cross-compile: make device CC=aarch64-linux-gnu-gcc
+#   make deb builds static arm64/armhf packages with a launcher entry (icon + .desktop)
 
 # tests (headless, no SDL needed)
 make test                # core unit tests + golden screenshot comparison
@@ -69,7 +71,8 @@ src/render/palette.[ch]  256-colour palette: UI colours + 5-step ramp per materi
 src/render/noise.[ch]    deterministic hash / value noise
 src/render/font5x8.h     5x8 font from X11 misc-fixed (public domain)
 src/platform/sdl.c       SDL2 backend
-src/platform/fbdev.c     Linux framebuffer backend
+src/platform/fbdev.c     Linux framebuffer + evdev keyboard backend (finds the ST7789 LCD like the launcher)
+assets/icon_*.png        launcher icon (tools/icon/make_icon.py draws it)
 src/platform/null.c      headless backend for tests
 src/keymap.c, main.c     key mapping, game loop, --keys/--shot/--bench
 tests/                   unit tests, golden screenshots (tests/shots.txt lists them)
