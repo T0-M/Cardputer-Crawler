@@ -2,9 +2,9 @@
 # Build static framebuffer binaries and wrap them in .deb packages.
 # usage: sh tools/mkdeb.sh VERSION   (needs aarch64-linux-gnu-gcc / arm-linux-gnueabihf-gcc and dpkg-deb)
 set -e
-VER=${1:-0.2.1}
+VER=${1:-0.3.0}
 PKG=cardputer-crawler
-SRC="src/core/game.c src/core/monst.c src/core/rng.c src/render/noise.c src/render/palette.c src/render/view3d.c src/render/ui.c src/keymap.c src/main.c"
+SRC="src/core/game.c src/core/items.c src/core/obj.c src/core/monst.c src/core/rng.c src/render/noise.c src/render/palette.c src/render/view3d.c src/render/ui.c src/keymap.c src/main.c"
 mkdir -p dist
 build() {   # arch cc cflags
     arch=$1; cc=$2; shift 2
@@ -35,7 +35,7 @@ Maintainer: Cardputer Crawler project <noreply@example.invalid>
 Section: games
 Priority: optional
 Description: First-person NetHack-style dungeon crawler for the CardputerZero
- Development build (Milestone 2: renderer, turn engine and combat).
+ Development build (Milestone 3: items, inventory, hunger, identification).
  Draws straight to the LCD framebuffer and reads the built-in keyboard.
  Start it from the launcher (Crawler) or from a shell.
 CTRL

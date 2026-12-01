@@ -8,6 +8,8 @@ typedef struct {
     int lvl, speed, ac, dmg_n, dmg_d;
     uint8_t flags;
     const char *hitverb;    /* "bites", "hits" */
+    int cwt, cnutrit;       /* corpse weight and nutrition (our numbers) */
+    uint8_t tiny;           /* very small: leaves a corpse less often */
 } Species;
 enum { SP_JACKAL, SP_RAT, SP_NEWT, SP_GNOME, SP_BAT, SP_COUNT };
 extern const Species SPECIES[SP_COUNT];

@@ -1,18 +1,33 @@
+/* keymap.c - keys to commands. Movement is on the CardputerZero's printed arrows
+   (Fn + F X Z C, or the arrow keys on a desktop); everything else follows NetHack. */
 #include "keymap.h"
 #include "core/game.h"
 #include "platform/platform.h"
 int keymap_command(int key) {
     switch (key) {
-    case ';': case KEY_UP:    return CMD_FWD;
-    case '.': case KEY_DOWN:  return CMD_BACK;
-    case ',': case KEY_LEFT:  return CMD_TURN_L;
-    case '/': case KEY_RIGHT: return CMD_TURN_R;
-    case 'l':                 return CMD_STRAFE_L;
-    case '\'':                return CMD_STRAFE_R;
+    case KEY_UP:      return CMD_FWD;
+    case KEY_DOWN:    return CMD_BACK;
+    case KEY_LEFT:    return CMD_TURN_L;
+    case KEY_RIGHT:   return CMD_TURN_R;
+    case KEY_S_LEFT:  case '[': return CMD_STRAFE_L;
+    case KEY_S_RIGHT: case ']': return CMD_STRAFE_R;
+    case ',': case 'g': return CMD_PICKUP;
+    case '.': case 's': return CMD_WAIT;       /* rest / search */
+    case ';': case 'L': return CMD_LOOK;        /* farlook, on the square ahead */
+    case ':': return CMD_LOOKHERE;
+    case '<': return CMD_UP;
+    case '>': return CMD_DOWN;
+    case 'i': return CMD_INV;
+    case 'd': return CMD_DROP;
+    case 'e': return CMD_EAT;
+    case 'q': return CMD_QUAFF;
+    case 'r': return CMD_READ;
+    case 'w': return CMD_WIELD;
+    case 'W': return CMD_WEAR;
+    case 'T': return CMD_TAKEOFF;
+    case '\\': return CMD_DISCO;
     case 'o': return CMD_OPEN;
     case 'c': return CMD_CLOSE;
-    case 's': return CMD_WAIT;
-    case 'L': return CMD_LOOK;
     case 'F': return CMD_FIGHT;
     case 'h': return CMD_HISTORY;
     case KEY_TAB: return CMD_MINIMAP;

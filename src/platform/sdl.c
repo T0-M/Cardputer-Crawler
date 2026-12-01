@@ -31,7 +31,8 @@ int plat_getkey(void) {
         if (e.type == SDL_KEYDOWN) {
             switch (e.key.keysym.sym) {
             case SDLK_UP: return KEY_UP;     case SDLK_DOWN: return KEY_DOWN;
-            case SDLK_LEFT: return KEY_LEFT; case SDLK_RIGHT: return KEY_RIGHT;
+            case SDLK_LEFT: return (e.key.keysym.mod & KMOD_SHIFT) ? KEY_S_LEFT : KEY_LEFT;
+            case SDLK_RIGHT: return (e.key.keysym.mod & KMOD_SHIFT) ? KEY_S_RIGHT : KEY_RIGHT;
             case SDLK_TAB: return KEY_TAB;   case SDLK_ESCAPE: return KEY_ESC;
             case SDLK_RETURN: return KEY_ENTER;
             default: break;

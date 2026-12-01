@@ -7,4 +7,5 @@ uint64_t rng_state(void);
 int rn2(int x);          /* 0 .. x-1 (x <= 0 returns 0) */
 int rnd(int x);          /* 1 .. x */
 int dice(int n, int x);  /* n dice of x sides: NetHack's d(n,x) */
+#define rn1(x, y) (rn2(x) + (y))   /* y .. y+x-1 */
 #endif

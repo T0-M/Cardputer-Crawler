@@ -3,6 +3,7 @@
 #include "../src/core/game.h"
 #include "../src/core/monst.h"
 #include "../src/core/rng.h"
+#include "../src/core/obj.h"
 #include <stdio.h>
 #include <string.h>
 static int fails = 0, checks = 0;
@@ -12,6 +13,23 @@ static void quiet(Game *x) { x->n_mon = 0; }   /* remove monsters for pure movem
 static void put_mon(Game *x, int sp, int mx, int my, int facing) {
     Monster *m = &x->mon[x->n_mon++]; memset(m, 0, sizeof *m);
     m->sp = sp; m->x = mx; m->y = my; m->alive = 1; m->facing = facing; m->hp = m->hpmax = 3; m->movement = 0;
+}
+static void key(Game *x, int cmd, int ch) {   /* pages away any --More-- first, like a player */
+    char p[160];
+    for (int i = 0; i < 20 && game_msg_page(x, p, sizeof p); i++) game_input(x, CMD_NONE, 0);
+    game_input(x, cmd, ch);
+}
+static int give(Game *x, int type, int spe, int buc, int quan) {   /* into the first free slot */
+    for (int i = 0; i < INV_MAX; i++) if (x->inv[i].type < 0) {
+        memset(&x->inv[i], 0, sizeof(Obj));
+        x->inv[i].type = (int16_t)type; x->inv[i].spe = (int8_t)spe; x->inv[i].buc = (uint8_t)buc;
+        x->inv[i].quan = (int16_t)quan; x->inv[i].corpsenm = -1; return i;
+    }
+    return -1;
+}
+static void drop_on(Game *x, int type, int px, int py) {
+    Obj o; memset(&o, 0, sizeof o); o.type = (int16_t)type; o.quan = 1; o.corpsenm = -1;
+    o.x = (int16_t)px; o.y = (int16_t)py; x->floor[x->n_floor++] = o;
 }
 static int msgs_contain(const Game *x, const char *s) {
     for (int i = 0; i < x->n_msgs; i++) if (strstr(x->msgs[i], s)) return 1;
@@ -61,7 +79,7 @@ int main(void) {
     put_mon(&g, SP_JACKAL, 15, 16, DIR_S); g.mon[0].hp = 1;
     for (int i = 0; i < 40 && g.mon[0].alive; i++) game_command(&g, CMD_FWD);
     CHECK(!g.mon[0].alive && g.exp == 1);
-    { Thing t; CHECK(game_thing_at(&g, 15, 16, &t) && t.glyph == '%'); }
+    { Thing t; CHECK(!game_thing_at(&g, 15, 16, &t) || t.glyph == '%'); }   /* a corpse, sometimes */
     /* stepping or strafing into a monster you aren't facing costs nothing */
     game_init(&g, 3); quiet(&g); put_mon(&g, SP_RAT, 16, 17, DIR_W);
     game_command(&g, CMD_STRAFE_R); CHECK(g.turn == 0 && msgs_contain(&g, "face"));
@@ -94,6 +112,133 @@ int main(void) {
     game_init(&h, 123);
     for (int i = 0; i < 9; i++) { game_command(&h, keys[i]); }
     CHECK(g.hp == h.hp && g.turn == h.turn && g.px == h.px && g.exp == h.exp);
+
+    /* ===== Milestone 3: items ===== */
+    /* starting kit: sword wielded, ring mail and helmet worn, AC 6 */
+    game_init(&g, 1);
+    CHECK(g.inv[0].type == O_LONG_SWORD && g.w_wep == 0 && g.ac == 6 && g.inv[4].quan == 2);
+    { char b[64]; obj_name(&g, &g.inv[0], b, sizeof b); CHECK(!strcmp(b, "an uncursed +1 long sword")); }
+    { char b[64]; obj_name(&g, &g.inv[4], b, sizeof b); CHECK(!strcmp(b, "2 uncursed food rations")); }
+    /* pick up: one object goes straight to the first free letter and takes a turn */
+    game_init(&g, 1); quiet(&g); g.n_floor = 0;
+    drop_on(&g, O_DAGGER, 15, 17);
+    key(&g, CMD_PICKUP, ','); CHECK(g.n_floor == 0 && g.inv[5].type == O_DAGGER && g.turn == 1);
+    /* identical daggers stack */
+    g.inv[5].known = g.inv[1].known; g.inv[5].bknown = g.inv[1].bknown; g.inv[5].spe = g.inv[1].spe;
+    drop_on(&g, O_DAGGER, 15, 17); g.floor[0].known = g.inv[1].known; g.floor[0].bknown = g.inv[1].bknown;
+    key(&g, CMD_PICKUP, ','); CHECK(g.inv[1].quan == 2);
+    /* several objects open a menu; letters pick, Esc closes and the turn passes once */
+    game_init(&g, 1); quiet(&g); g.n_floor = 0;
+    drop_on(&g, O_APPLE, 15, 17); drop_on(&g, O_CARROT, 15, 17); drop_on(&g, O_GOLD, 15, 17); g.floor[2].quan = 30;
+    key(&g, CMD_PICKUP, ','); CHECK(g.ui_mode == UI_MENU && g.menu_n == 3);
+    key(&g, CMD_ANYKEY, 'c'); CHECK(g.gold == 42);
+    key(&g, CMD_ANYKEY, 'a'); CHECK(g.inv[5].type == O_APPLE);
+    key(&g, CMD_NONE, 27); CHECK(g.ui_mode == UI_NONE && g.turn == 1 && g.n_floor == 1);
+    /* drop: the item lands on our square; worn armour can't be dropped */
+    key(&g, CMD_DROP, 'd'); CHECK(g.ui_mode == UI_PROMPT && strstr(g.ui_prompt, "[abef or ?*]"));
+    key(&g, CMD_ANYKEY, 'c'); CHECK(g.inv[2].type == O_RING_MAIL && g.ui_mode == UI_PROMPT);   /* still asking */
+    key(&g, CMD_ANYKEY, 'f'); CHECK(g.inv[5].type < 0 && g.n_floor == 2);
+    /* eating a ration: 5 turns, 800 nutrition, one fewer in the stack */
+    game_init(&g, 1); quiet(&g); g.n_floor = 0;
+    key(&g, CMD_EAT, 'e'); key(&g, CMD_ANYKEY, 'e');
+    CHECK(g.inv[4].quan == 1 && g.uhunger == 900 + 800 - 4 && g.turn == 4);
+    CHECK(g.uhs == UHS_SATIATED);
+    /* an interrupted meal leaves a partly eaten ration that remembers its nutrition */
+    game_init(&g, 1); quiet(&g); g.n_floor = 0;
+    put_mon(&g, SP_JACKAL, 15, 15, DIR_S);
+    key(&g, CMD_EAT, 'e'); key(&g, CMD_ANYKEY, 'e');
+    { int pe = -1; for (int i = 0; i < INV_MAX; i++) if (g.inv[i].type == O_FOOD_RATION && g.inv[i].eaten) pe = i;
+      CHECK(pe >= 0 && g.inv[pe].eaten > 0 && g.inv[pe].eaten < 800); }
+    /* hunger: states and the Weak strength penalty */
+    game_init(&g, 1); quiet(&g); g.uhunger = 151;
+    game_command(&g, CMD_WAIT);
+    CHECK(g.uhs == UHS_HUNGRY && msgs_contain(&g, "hungry"));
+    g.uhunger = 51; game_command(&g, CMD_WAIT); CHECK(g.uhs == UHS_WEAK);
+    /* starvation */
+    game_init(&g, 1); quiet(&g); g.uhunger = -230; g.uhs = UHS_FAINTING; g.helpless = 1;
+    for (int i = 0; i < 20 && g.state == STATE_PLAY; i++) game_command(&g, CMD_WAIT);
+    CHECK(g.state == STATE_DEAD && strstr(g.killer, "starved"));
+    /* choking: start satiated and overeat */
+    { int died = 0, vomited = 0;
+      for (int s = 0; s < 40; s++) {
+        game_init(&g, 100 + (uint64_t)s); quiet(&g); g.n_floor = 0; g.uhunger = 1900; g.uhs = UHS_SATIATED;
+        key(&g, CMD_EAT, 'e'); key(&g, CMD_ANYKEY, 'e');
+        died += g.state == STATE_DEAD; vomited += g.state == STATE_PLAY;
+      }
+      CHECK(died > 30 && vomited >= 1 && strstr(g.killer, "") != NULL); }
+    /* rotten corpse: tainted gives deadly food poisoning */
+    game_init(&g, 2); quiet(&g); g.n_floor = 0;
+    drop_on(&g, O_CORPSE, 15, 17); g.floor[0].corpsenm = SP_JACKAL; g.floor[0].age = -600;
+    key(&g, CMD_EAT, 'e'); CHECK(g.ui_mode == UI_PROMPT && strstr(g.ui_prompt, "jackal corpse"));
+    key(&g, CMD_ANYKEY, 'y'); CHECK(g.sick >= 10 && g.sick <= 19);
+    for (int i = 0; i < 25 && g.state == STATE_PLAY; i++) game_command(&g, CMD_WAIT);
+    CHECK(g.state == STATE_DEAD && strstr(g.killer, "food poisoning"));
+    /* potions: healing heals, raises max HP when it overflows, and becomes known */
+    game_init(&g, 1); quiet(&g);
+    { int s = give(&g, O_POT_HEALING, 0, BUC_UNCURSED, 1); char b[64];
+      obj_name(&g, &g.inv[s], b, sizeof b); CHECK(strstr(b, "potion") && !strstr(b, "healing"));
+      key(&g, CMD_QUAFF, 'q'); key(&g, CMD_ANYKEY, (char)('a' + s));
+      CHECK(g.hpmax == 17 && g.hp == 17 && g.oknown[O_POT_HEALING]); }
+    /* booze isn't identified by drinking it */
+    { int s = give(&g, O_POT_BOOZE, 0, BUC_UNCURSED, 1);
+      key(&g, CMD_QUAFF, 'q'); key(&g, CMD_ANYKEY, (char)('a' + s));
+      CHECK(!g.oknown[O_POT_BOOZE] && g.confused > 0); }
+    /* sleeping: helpless for 25..34 turns */
+    game_init(&g, 1); quiet(&g);
+    { int s = give(&g, O_POT_SLEEPING, 0, BUC_UNCURSED, 1);
+      key(&g, CMD_QUAFF, 'q'); key(&g, CMD_ANYKEY, (char)('a' + s));
+      CHECK(g.turn >= 26 && g.turn <= 35 && g.helpless == 0); }
+    /* each game deals different appearances */
+    game_init(&g, 1); game_init(&h, 2);
+    { int diff = 0; for (int t = O_POT_FIRST; t <= O_SCR_LAST; t++) diff += g.appear[t] != h.appear[t]; CHECK(diff > 0); }
+    /* scrolls: enchant weapon on +1 long sword makes +2; identify one item */
+    game_init(&g, 1); quiet(&g);
+    { int s = give(&g, O_SCR_ENCHANT_WEAPON, 0, BUC_UNCURSED, 1);
+      key(&g, CMD_READ, 'r'); key(&g, CMD_ANYKEY, (char)('a' + s));
+      CHECK(g.inv[0].spe == 2 && g.oknown[O_SCR_ENCHANT_WEAPON]); }
+    { int p = give(&g, O_POT_SICKNESS, 0, BUC_UNCURSED, 1); g.inv[p].bknown = 0;
+      int s = give(&g, O_SCR_IDENTIFY, 0, BUC_CURSED, 1);
+      key(&g, CMD_READ, 'r'); key(&g, CMD_ANYKEY, (char)('a' + s));
+      CHECK(g.oknown[O_SCR_IDENTIFY]);
+      if (g.ui_mode == UI_PROMPT) key(&g, CMD_ANYKEY, (char)('a' + p));
+      CHECK(g.oknown[O_POT_SICKNESS] && g.inv[p].bknown); }
+    /* magic mapping reveals the layout */
+    game_init(&g, 1); quiet(&g);
+    { int s = give(&g, O_SCR_MAGIC_MAPPING, 0, BUC_UNCURSED, 1);
+      key(&g, CMD_READ, 'r'); key(&g, CMD_ANYKEY, (char)('a' + s)); CHECK(g.seen[10][25] && g.seen[3][10]); }
+    /* wear and take off; cursed armour stays on */
+    game_init(&g, 1); quiet(&g);
+    { int s = give(&g, O_SMALL_SHIELD, 1, BUC_UNCURSED, 1);
+      key(&g, CMD_WEAR, 'W'); key(&g, CMD_ANYKEY, (char)('a' + s)); CHECK(g.ac == 4 && g.inv[s].known);
+      key(&g, CMD_TAKEOFF, 'T'); CHECK(g.ui_mode == UI_PROMPT);
+      key(&g, CMD_ANYKEY, (char)('a' + s)); CHECK(g.ac == 6);
+      g.inv[s].buc = BUC_CURSED;
+      key(&g, CMD_WEAR, 'W'); key(&g, CMD_ANYKEY, (char)('a' + s));
+      key(&g, CMD_TAKEOFF, 'T'); key(&g, CMD_ANYKEY, (char)('a' + s));
+      CHECK(g.ac == 4 && g.inv[s].bknown && msgs_contain(&g, "cursed")); }
+    /* ring mail takes 5 turns to put on */
+    game_init(&g, 1); quiet(&g);
+    key(&g, CMD_TAKEOFF, 'T'); key(&g, CMD_ANYKEY, 'c'); CHECK(g.ac == 9 && g.turn == 5);
+    /* cursed weapons weld */
+    game_init(&g, 1); quiet(&g);
+    { int s = give(&g, O_AXE, 0, BUC_CURSED, 1);
+      key(&g, CMD_WIELD, 'w'); key(&g, CMD_ANYKEY, (char)('a' + s)); CHECK(g.w_wep == s && g.inv[s].bknown);
+      key(&g, CMD_WIELD, 'w'); key(&g, CMD_ANYKEY, 'a'); CHECK(g.w_wep == s && msgs_contain(&g, "welded")); }
+    /* weight: capacity and encumbrance slow you down */
+    game_init(&g, 1); quiet(&g);
+    CHECK(weight_cap(&g) == 25 * 30 + 50 && encumbrance(&g) == 0);
+    { int s = give(&g, O_TWO_HANDED_SWORD, 0, 0, 3); (void)s; CHECK(encumbrance(&g) == 1);
+      for (int i = 0; i < 8; i++) game_command(&g, CMD_WAIT);
+      CHECK(g.turn > 9); }
+    /* stairs: down to level 2 and back, and level 1 is kept as you left it */
+    game_init(&g, 1); quiet(&g); g.px = 26; g.py = 4; g.n_floor = 0;
+    drop_on(&g, O_APPLE, 25, 4);
+    key(&g, CMD_DOWN, '>'); CHECK(g.dlvl == 2 && g.tile[g.py][g.px] == T_UP);
+    key(&g, CMD_UP, '<'); CHECK(g.dlvl == 1 && g.px == 26 && g.py == 4 && g.n_floor == 1);
+    key(&g, CMD_UP, '<'); CHECK(g.dlvl == 1 && msgs_contain(&g, "There are no stairs up"));
+    /* Esc cancels a prompt without using time */
+    game_init(&g, 1); quiet(&g);
+    key(&g, CMD_EAT, 'e'); key(&g, CMD_NONE, 27); CHECK(g.ui_mode == UI_NONE && g.turn == 0);
     printf("%d/%d checks passed\n", checks - fails, checks);
     return fails != 0;
 }

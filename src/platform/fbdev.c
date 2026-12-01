@@ -17,7 +17,8 @@
 /* linux/input.h and platform.h both name keys KEY_UP etc.: keep the evdev codes as EVK_* */
 enum { EVK_UP = KEY_UP, EVK_DOWN = KEY_DOWN, EVK_LEFT = KEY_LEFT, EVK_RIGHT = KEY_RIGHT,
        EVK_ESC = KEY_ESC, EVK_ENTER = KEY_ENTER, EVK_KPENTER = KEY_KPENTER, EVK_TAB = KEY_TAB,
-       EVK_LSHIFT = KEY_LEFTSHIFT, EVK_RSHIFT = KEY_RIGHTSHIFT, EVK_FN = KEY_FN, EVK_A = KEY_A };
+       EVK_LSHIFT = KEY_LEFTSHIFT, EVK_RSHIFT = KEY_RIGHTSHIFT, EVK_FN = KEY_FN, EVK_A = KEY_A,
+       EVK_F = KEY_F, EVK_X = KEY_X, EVK_Z = KEY_Z, EVK_C = KEY_C };
 #undef KEY_UP
 #undef KEY_DOWN
 #undef KEY_LEFT
@@ -121,11 +122,18 @@ static void load_tca_keymap(void) {
 
 /* evdev code -> platform key, or KEY_NONE */
 static int translate(unsigned code, int is_tca) {
+    /* the CardputerZero's printed arrows: Fn + F X Z C (the launcher uses the same letters) */
+    if (fn_down) switch (code) {
+    case EVK_F: code = EVK_UP; break;
+    case EVK_X: code = EVK_DOWN; break;
+    case EVK_Z: code = EVK_LEFT; break;
+    case EVK_C: code = EVK_RIGHT; break;
+    }
     switch (code) {
     case EVK_UP: return KEY_UP;
     case EVK_DOWN: return KEY_DOWN;
-    case EVK_LEFT: return KEY_LEFT;
-    case EVK_RIGHT: return KEY_RIGHT;
+    case EVK_LEFT: return shift_down ? KEY_S_LEFT : KEY_LEFT;
+    case EVK_RIGHT: return shift_down ? KEY_S_RIGHT : KEY_RIGHT;
     case EVK_ESC: return KEY_ESC;
     case EVK_ENTER: case EVK_KPENTER: return KEY_ENTER;
     case EVK_TAB: return KEY_TAB;
@@ -261,6 +269,11 @@ static int read_tty_key(void) {
         if (poll(&p, 1, 100) == 1 && read(STDIN_FILENO, &a, 1) == 1 && a == '[' &&
             poll(&p, 1, 100) == 1 && read(STDIN_FILENO, &b, 1) == 1) {
             switch (b) { case 'A': return KEY_UP; case 'B': return KEY_DOWN; case 'C': return KEY_RIGHT; case 'D': return KEY_LEFT; }
+            if (b == '1') {   /* ESC [ 1 ; 2 C/D = Shift+arrow */
+                unsigned char r[3];
+                if (poll(&p, 1, 100) == 1 && read(STDIN_FILENO, r, 3) == 3 && r[1] == '2')
+                    return r[2] == 'C' ? KEY_S_RIGHT : r[2] == 'D' ? KEY_S_LEFT : KEY_NONE;
+            }
             return KEY_NONE;
         }
         return KEY_ESC;

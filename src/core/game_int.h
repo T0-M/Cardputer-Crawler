@@ -1,0 +1,28 @@
+/* core/game_int.h - shared between game.c and items.c. Not for the renderer. */
+#ifndef GAME_INT_H
+#define GAME_INT_H
+#include "game.h"
+Monster *mon_at(Game *g, int x, int y);
+int  floor_top(const Game *g, int x, int y);       /* index of the top object there, -1 none */
+int  floor_count(const Game *g, int x, int y);
+void floor_add(Game *g, const Obj *o);
+void floor_remove(Game *g, int i);
+Obj  mkobj_random(Game *g);
+Obj  mkobj_type(Game *g, int type);
+void place_random_obj(Game *g, int x, int y);
+void run_world(Game *g);              /* hero has used one action */
+int  pass_turns(Game *g, int n, int interruptible);   /* returns turns actually passed */
+void hero_die(Game *g, const char *killer);
+void recalc_ac(Game *g);
+int  acurr_st(const Game *g);
+void newuhs(Game *g, int incr);
+void healup(Game *g, int nhp, int nxtra, int curesick);
+void lesshungry(Game *g, int n);
+void items_init(Game *g);
+void items_command(Game *g, int cmd);
+void items_ui_key(Game *g, int ch);
+int  wep_damage(const Game *g);       /* rolls */
+int  wep_hitbon(const Game *g);
+void corpse_drop(Game *g, int sp, int x, int y);
+void rot_corpses(Game *g);
+#endif

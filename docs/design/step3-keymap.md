@@ -1,5 +1,7 @@
 # Milestone 0, step 3: keymap
 
+> **Superseded on 2026-12-01 for movement:** after testing on the device, movement moved to the CardputerZero's printed arrows (Fn + F X Z C, Shift+Fn+Z/C to strafe), and `,` `.` `;` `/` went back to their NetHack meanings. See DECISIONS.md and the README key table. The rest of this note still applies.
+
 Adopted 2026-12-01 (admin approved the recommended scheme).
 
 **Assumption:** the CardputerZero keyboard has the same layout as the original Cardputer:

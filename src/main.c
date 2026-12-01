@@ -1,6 +1,7 @@
 /* main.c - game loop. Options:
      --scale N        window scale (desktop) / max scale (device)
-     --keys STR       feed these keys first ("\t" = Tab); with --shot, runs headless
+     --keys STR       feed these keys first; with --shot, runs headless.
+                      Escapes: \t Tab, \e Esc, \n Enter, \U \D \L \R arrows, \\ backslash
      --shot FILE.ppm  write the frame after --keys to a PPM file and exit
      --bench N        render N frames and print the time per frame, then exit
      --seed N         RNG seed (default 1); seed + keys reproduce a game exactly */
@@ -30,8 +31,16 @@ static int write_ppm(const char *path) {
 static void feed(Game *g, const char *keys) {
     for (const char *p = keys; *p; p++) {
         int k = (unsigned char)*p;
-        if (*p == '\\' && p[1] == 't') { k = KEY_TAB; p++; }
-        game_command(g, keymap_command(k));
+        if (*p == '\\' && p[1]) {
+            switch (p[1]) {
+            case 't': k = KEY_TAB; break;   case 'e': k = KEY_ESC; break;  case 'n': k = KEY_ENTER; break;
+            case 'U': k = KEY_UP; break;    case 'D': k = KEY_DOWN; break;
+            case 'L': k = KEY_LEFT; break;  case 'R': k = KEY_RIGHT; break;
+            case '\\': k = '\\'; break;
+            }
+            p++;
+        }
+        game_input(g, keymap_command(k), k < 256 ? k : 0);
     }
 }
 
@@ -64,7 +73,7 @@ int main(int argc, char **argv) {
         plat_present(&FB[0][0], render_palette(), SCR_W, SCR_H);
         int k = plat_getkey();
         if (k == KEY_QUIT) break;          /* signal, or every input gone */
-        game_command(&g, keymap_command(k));
+        game_input(&g, keymap_command(k), k < 256 ? k : 0);
     }
     plat_quit();
     return 0;

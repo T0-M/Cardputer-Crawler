@@ -28,3 +28,6 @@ Log of design decisions: date, decision, reason. Newest at the bottom.
 | 2026-12-01 | **Flanking bonuses for both sides:** +2 to-hit from the side, +4 from behind, against the defender's facing | Brief's Grimrock-style positioning. Makes the alert strip matter |
 | 2026-12-01 | **You can only attack the square you face.** Strafing or backing into a monster costs no time | Facing is a core pillar. Avoids accidental sideways attacks |
 | 2026-12-01 | Monster table is our own (jackal, sewer rat, newt, gnome, cave bat), with values informed by NetHack | Clean-room approach B |
+| 2026-12-01 | **Keymap revised after the hardware test:** move with the CardputerZero's printed arrows (Fn + F X Z C, Shift for strafe), NetHack keys for everything else (`,` pick up, `.` rest, `;` farlook, `<` `>` stairs) | admin: "we can use the cardputer directional keys for moving fN F, X, Z, C and keep nethack style for pickup etc". Replaces the `; . , / l '` cluster |
+| 2026-12-01 | Milestone 3 items follow NetHack's rules (`docs/m3-items.md`). Potion appearances and scroll labels are our own words | Clean-room approach B |
+| 2026-12-01 | A small hand-made second level ships with Milestone 3 so the stairs work before dungeon generation | admin couldn't use `<` / `>` on the device |

@@ -197,6 +197,30 @@ static void tombstone(const Game *g, uint8_t fb[SCR_H][SCR_W]) {
     text(fb, 2, 161, "Any key: new game     S: quit", PAL_GOLD);
 }
 
+/* item menus: a parchment sheet over the view, NetHack-style "a - item" lines, 13 per page */
+static void draw_menu(const Game *g, uint8_t fb[SCR_H][SCR_W]) {
+    const int x0 = 6, y0 = VIEW_Y + 1, x1 = SCR_W - 7, y1 = VIEW_Y + VIEW_H - 2;
+    for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) fb[y][x] = PARCH[y][x];
+    for (int x = x0; x <= x1; x++) { fb[y0][x] = PAL_MAPINK; fb[y1][x] = PAL_MAPINK; }
+    for (int y = y0; y <= y1; y++) { fb[y][x0] = PAL_MAPINK; fb[y][x1] = PAL_MAPINK; }
+    text(fb, x0 + 5, y0 + 3, g->menu_title, PAL_REDINK);
+    for (int x = x0 + 4; x <= x1 - 4; x += 2) put(fb, x, y0 + 12, PAL_MAPINK);
+    const int per = 13, pages = (g->menu_n + per - 1) / per;
+    int first = g->menu_page * per;
+    for (int i = first; i < g->menu_n && i < first + per; i++) {
+        int y = y0 + 15 + (i - first) * 8;
+        char line[MSG_LEN + 8];
+        if (g->menu_key[i]) {
+            snprintf(line, sizeof line, "%c - %s", g->menu_key[i], g->menu_line[i]);
+            text(fb, x0 + 7, y, line, PAL_INK);
+        } else text(fb, x0 + 5, y, g->menu_line[i], PAL_BLUEINK);   /* class heading */
+    }
+    char foot[64];
+    if (pages > 1) snprintf(foot, sizeof foot, "(%d of %d)  space: more  Esc: close", g->menu_page + 1, pages);
+    else snprintf(foot, sizeof foot, g->menu_kind == MENU_LIST ? "Esc: close" : "letter: choose  Esc: close");
+    text(fb, x1 - 4 - (int)strlen(foot) * 5, y1 - 9, foot, PAL_MAPINK);
+}
+
 void render_frame(const Game *g, uint8_t fb[SCR_H][SCR_W]) {
     memset(fb, PAL_INK, SCR_W * SCR_H);
     char buf[128];
@@ -238,8 +262,13 @@ void render_frame(const Game *g, uint8_t fb[SCR_H][SCR_W]) {
     }
     draw_alerts(g, fb, vw);
     rect(fb, 0, 0, SCR_W - 1, 9, PAL_INK);
+    if (g->ui_mode == UI_MENU) draw_menu(g, fb);
     char page[128]; game_msg_page(g, page, sizeof page);
     text(fb, 2, 1, page, PAL_TXT);
+    if (g->ui_mode == UI_PROMPT) {          /* the question sits on its own strip under the messages */
+        rect(fb, 0, 10, SCR_W - 1, 19, PAL_INK);
+        text(fb, 2, 11, g->ui_prompt, PAL_GOLD);
+    }
     rect(fb, 0, 150, SCR_W - 1, SCR_H - 1, PAL_INK);
     /* HP turns gold below 2/3 and red below 1/3 */
     uint8_t hpc = g->hp * 3 <= g->hpmax ? PAL_RED : g->hp * 3 <= g->hpmax * 2 ? PAL_GOLD : PAL_TXT;
@@ -247,6 +276,15 @@ void render_frame(const Game *g, uint8_t fb[SCR_H][SCR_W]) {
     int x = text(fb, 2, 151, buf, hpc);
     snprintf(buf, sizeof buf, " Pw:%d(%d) AC:%d XL:%d $:%d T:%ld", g->pw, g->pwmax, g->ac, g->xl, g->gold, g->turn);
     text(fb, x, 151, buf, PAL_TXT);
-    snprintf(buf, sizeof buf, "Dlvl:%d  Exp:%d/%ld  Facing %c   h:log Tab:map", g->dlvl, g->exp, newuexp(g->xl), FACE_CH[g->facing]);
-    text(fb, 2, 161, buf, PAL_TXT);
+    snprintf(buf, sizeof buf, "Dlvl:%d  Exp:%d/%ld", g->dlvl, g->exp, newuexp(g->xl));
+    x = text(fb, 2, 161, buf, PAL_TXT);
+    /* conditions, NetHack-style, on the right of the second line */
+    const char *cond[5]; uint8_t cc[5]; int nc = 0;
+    if (UHS_NAME[g->uhs][0]) { cond[nc] = UHS_NAME[g->uhs]; cc[nc++] = g->uhs >= UHS_WEAK ? PAL_RED : PAL_GOLD; }
+    if (g->sick) { cond[nc] = "FoodPois"; cc[nc++] = PAL_RED; }
+    if (g->confused) { cond[nc] = "Conf"; cc[nc++] = PAL_GOLD; }
+    int enc = encumbrance(g);
+    if (enc) { cond[nc] = ENC_NAME[enc]; cc[nc++] = enc >= 3 ? PAL_RED : PAL_GOLD; }
+    if (nc == 0) text(fb, x + 10, 161, "i:inv h:log Tab:map", PAL_DIM);
+    for (int i = 0; i < nc; i++) { x = text(fb, x + 5, 161, cond[i], cc[i]); }
 }

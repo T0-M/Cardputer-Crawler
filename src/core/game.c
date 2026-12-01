@@ -1,6 +1,6 @@
 /* core/game.c - test level, movement, the speed-based turn loop, monsters and melee.
    Rules follow docs/m2-turn-and-combat.md (NetHack-faithful formulas, clean-room code). */
-#include "game.h"
+#include "game_int.h"
 #include "monst.h"
 #include "rng.h"
 #include <math.h>
@@ -35,6 +35,30 @@ static const char *LEVEL[MAP_H] = {
 "################################",
 };
 static const int ROOMS[][4] = { {7,1,13,4}, {23,2,29,5}, {22,8,28,11}, {11,13,19,15} };
+/* a small second level so the stairs lead somewhere (real generation is Milestone 4) */
+static const char *LEVEL2[MAP_H] = {
+"################################",
+"##.........#####################",
+"##.........#######......########",
+"##.........+......'.....########",
+"##.........#######..<...########",
+"######.###########......########",
+"######.#########################",
+"######.#########################",
+"######.......##############.####",
+"############.##############.####",
+"#########.........#####.........",
+"#########.........+.............",
+"#########.........#####.........",
+"#########.........#####.........",
+"############.###################",
+"############.###################",
+"############.......#############",
+"################################",
+"################################",
+"################################",
+};
+static const int ROOMS2[][4] = { {2,1,10,4}, {19,2,24,5}, {9,10,17,13}, {23,10,31,13} };
 
 /* ---------- messages ---------- */
 void pline(Game *g, const char *fmt, ...) {
@@ -73,28 +97,49 @@ char game_tile(const Game *g, int x, int y) {
     return g->tile[y][x];
 }
 int game_blocks(char t) { return t == T_WALL || t == T_DOOR_C; }
-static Monster *mon_at(Game *g, int x, int y) {
+Monster *mon_at(Game *g, int x, int y) {
     for (int i = 0; i < g->n_mon; i++)
         if (g->mon[i].alive && g->mon[i].x == x && g->mon[i].y == y) return &g->mon[i];
     return NULL;
 }
-static const Item *item_at(const Game *g, int x, int y) {
-    for (int i = g->n_item - 1; i >= 0; i--)
-        if (g->item[i].x == x && g->item[i].y == y) return &g->item[i];
-    return NULL;
+int floor_top(const Game *g, int x, int y) {
+    for (int i = g->n_floor - 1; i >= 0; i--)
+        if (g->floor[i].x == x && g->floor[i].y == y) return i;
+    return -1;
+}
+int floor_count(const Game *g, int x, int y) {
+    int n = 0;
+    for (int i = 0; i < g->n_floor; i++) n += g->floor[i].x == x && g->floor[i].y == y;
+    return n;
+}
+void floor_add(Game *g, const Obj *o) {
+    if (g->n_floor >= MAX_ITEM) floor_remove(g, 0);      /* the oldest object crumbles away */
+    g->floor[g->n_floor++] = *o;
+}
+void floor_remove(Game *g, int i) {
+    memmove(&g->floor[i], &g->floor[i + 1], sizeof(Obj) * (size_t)(g->n_floor - i - 1));
+    g->n_floor--;
+}
+static uint8_t obj_colour(const Game *g, const Obj *o) {
+    if (o->type == O_CORPSE) return SPECIES[o->corpsenm].colour;
+    if (OBJ[o->type].cls == OC_POTION)
+        return o->type == O_POT_WATER ? CLR_GREY : POT_APPEAR_CLR[g->appear[o->type]];
+    return OBJ[o->type].colour;
 }
 int game_thing_at(const Game *g, int x, int y, Thing *t) {
     Monster *m = mon_at((Game *)g, x, y);
     if (m) { *t = (Thing){ SPECIES[m->sp].sym, SPECIES[m->sp].colour, 1, x, y }; return 1; }
-    const Item *it = item_at(g, x, y);
-    if (it) { *t = (Thing){ it->glyph, it->colour, 0, x, y }; return 1; }
+    int i = floor_top(g, x, y);
+    if (i >= 0) { *t = (Thing){ obj_glyph(g->floor[i].type), obj_colour(g, &g->floor[i]), 0, x, y }; return 1; }
     return 0;
 }
 int game_things(const Game *g, Thing *out, int max) {
     int n = 0;
-    for (int i = 0; i < g->n_item && n < max; i++)
-        if (!mon_at((Game *)g, g->item[i].x, g->item[i].y))
-            out[n++] = (Thing){ g->item[i].glyph, g->item[i].colour, 0, g->item[i].x, g->item[i].y };
+    for (int i = 0; i < g->n_floor && n < max; i++) {
+        const Obj *o = &g->floor[i];
+        if (!mon_at((Game *)g, o->x, o->y) && floor_top(g, o->x, o->y) == i)
+            out[n++] = (Thing){ obj_glyph(o->type), obj_colour(g, o), 0, o->x, o->y };
+    }
     for (int i = 0; i < g->n_mon && n < max; i++)
         if (g->mon[i].alive)
             out[n++] = (Thing){ SPECIES[g->mon[i].sp].sym, SPECIES[g->mon[i].sp].colour, 1, g->mon[i].x, g->mon[i].y };
@@ -102,12 +147,6 @@ int game_things(const Game *g, Thing *out, int max) {
 }
 
 /* ---------- setup ---------- */
-static void add_item(Game *g, char glyph, int colour, int x, int y, const char *name) {
-    if (g->n_item >= MAX_ITEM) return;
-    Item *it = &g->item[g->n_item++];
-    it->glyph = glyph; it->colour = (uint8_t)colour; it->x = x; it->y = y;
-    snprintf(it->name, sizeof it->name, "%s", name);
-}
 static void add_mon(Game *g, int sp, int x, int y, int asleep) {
     if (g->n_mon >= MAX_MON) return;
     Monster *m = &g->mon[g->n_mon++];
@@ -119,31 +158,106 @@ static void add_mon(Game *g, int sp, int x, int y, int asleep) {
     m->movement = NORMAL_SPEED;
 }
 
+static void load_map(Game *g, const char *const *rows, const int (*rooms)[4], int nrooms) {
+    memset(g->tile, 0, sizeof g->tile); memset(g->lit, 0, sizeof g->lit); memset(g->seen, 0, sizeof g->seen);
+    for (int y = 0; y < MAP_H; y++) {
+        size_t n = strlen(rows[y]);
+        for (int x = 0; x < MAP_W; x++) g->tile[y][x] = (size_t)x < n ? rows[y][x] : T_WALL;
+    }
+    for (int r = 0; r < nrooms; r++)
+        for (int y = rooms[r][1]; y <= rooms[r][3]; y++)
+            for (int x = rooms[r][0]; x <= rooms[r][2]; x++) g->lit[y][x] = 1;
+    g->n_mon = 0; g->n_floor = 0;
+}
+static void put_obj(Game *g, int type, int x, int y) {
+    Obj o = type < 0 ? mkobj_random(g) : mkobj_type(g, type);
+    o.x = (int16_t)x; o.y = (int16_t)y;
+    floor_add(g, &o);
+}
+static void make_level(Game *g, int lev) {
+    if (lev == 1) {
+        load_map(g, LEVEL, ROOMS, 4);
+        add_mon(g, SP_JACKAL, 15, 13, 1);
+        add_mon(g, SP_JACKAL, 17, 13, 1);
+        add_mon(g, SP_RAT, 10, 7, 1);
+        add_mon(g, SP_NEWT, 8, 2, 1);
+        add_mon(g, SP_GNOME, 26, 10, 1);
+        add_mon(g, SP_BAT, 27, 3, 1);
+        put_obj(g, O_POT_HEALING + rn2(O_POT_WATER - O_POT_HEALING + 1), 13, 13);
+        put_obj(g, O_DAGGER, 18, 15);
+        put_obj(g, O_GOLD, 24, 9);
+        put_obj(g, O_SCR_FIRST + rn2(O_SCR_LAST - O_SCR_FIRST + 1), 9, 2);
+        put_obj(g, O_APPLE, 12, 14);
+        put_obj(g, O_SMALL_SHIELD, 28, 4);
+        put_obj(g, -1, 8, 4);
+        put_obj(g, -1, 27, 11);
+        put_obj(g, -1, 16, 15);
+    } else {
+        load_map(g, LEVEL2, ROOMS2, 4);
+        add_mon(g, SP_JACKAL, 5, 2, 1);
+        add_mon(g, SP_JACKAL, 6, 3, 1);
+        add_mon(g, SP_JACKAL, 8, 1, 0);
+        add_mon(g, SP_GNOME, 12, 12, 1);
+        add_mon(g, SP_GNOME, 27, 11, 1);
+        add_mon(g, SP_RAT, 13, 16, 1);
+        add_mon(g, SP_BAT, 30, 12, 1);
+        add_mon(g, SP_NEWT, 15, 11, 1);
+        for (int k = 0; k < 7; k++) {
+            static const int P[7][2] = { {3,2}, {9,4}, {10,11}, {16,13}, {25,13}, {30,10}, {17,16} };
+            put_obj(g, -1, P[k][0], P[k][1]);
+        }
+        put_obj(g, O_GOLD, 4, 4);
+        put_obj(g, O_FOOD_RATION, 24, 12);
+    }
+}
+
 void game_init(Game *g, uint64_t seed) {
     memset(g, 0, sizeof *g);
     g->seed = seed; rng_seed(seed);
-    for (int y = 0; y < MAP_H; y++) {
-        size_t n = strlen(LEVEL[y]);
-        for (int x = 0; x < MAP_W; x++) g->tile[y][x] = (size_t)x < n ? LEVEL[y][x] : T_WALL;
-    }
-    for (size_t r = 0; r < sizeof ROOMS / sizeof ROOMS[0]; r++)
-        for (int y = ROOMS[r][1]; y <= ROOMS[r][3]; y++)
-            for (int x = ROOMS[r][0]; x <= ROOMS[r][2]; x++) g->lit[y][x] = 1;
-    g->px = 15; g->py = 17; g->facing = DIR_N; g->movement = NORMAL_SPEED;
-    g->hp = g->hpmax = 16; g->pw = g->pwmax = 5; g->ac = 6; g->xl = 1; g->gold = 12; g->dlvl = 1;
-    g->st = 16; g->dx = 14; g->wep_dice = 8; g->wep_ench = 1;
-    add_mon(g, SP_JACKAL, 15, 13, 1);
-    add_mon(g, SP_JACKAL, 17, 13, 1);
-    add_mon(g, SP_RAT, 10, 7, 1);
-    add_mon(g, SP_NEWT, 8, 2, 1);
-    add_mon(g, SP_GNOME, 26, 10, 1);
-    add_mon(g, SP_BAT, 27, 3, 1);
-    add_item(g, '!', CLR_BLUE, 13, 13, "murky potion");
-    add_item(g, ')', CLR_GREY, 18, 15, "dagger");
-    add_item(g, '$', CLR_YELLOW, 24, 9, "gold piece");
-    add_item(g, '?', CLR_GREY, 9, 2, "scroll");
-    pline(g, "Welcome. You stand in a damp passage.");
+    g->facing = DIR_N; g->movement = NORMAL_SPEED;
+    g->hp = g->hpmax = 16; g->pw = g->pwmax = 5; g->xl = 1; g->gold = 12; g->dlvl = 1;
+    g->st = 16; g->dx = 14; g->con = 14; g->uhunger = 900; g->uhs = UHS_NOT_HUNGRY;
+    items_init(g);                 /* appearances and the starting kit */
+    make_level(g, 1);
+    g->px = 15; g->py = 17;
+    pline(g, "You stand in a damp passage. The air smells of old stone.");
     game_update_vision(g);
+}
+
+/* stairs: keep the level you leave, then load or make the one you go to */
+static void change_level(Game *g, int to) {
+    LevelSave *s = &g->saved[g->dlvl];
+    memcpy(s->tile, g->tile, sizeof g->tile); memcpy(s->lit, g->lit, sizeof g->lit);
+    memcpy(s->seen, g->seen, sizeof g->seen);
+    memcpy(s->mon, g->mon, sizeof g->mon); s->n_mon = g->n_mon;
+    memcpy(s->floor, g->floor, sizeof g->floor); s->n_floor = g->n_floor; s->made = 1;
+    s = &g->saved[to];
+    if (s->made) {
+        memcpy(g->tile, s->tile, sizeof g->tile); memcpy(g->lit, s->lit, sizeof g->lit);
+        memcpy(g->seen, s->seen, sizeof g->seen);
+        memcpy(g->mon, s->mon, sizeof g->mon); g->n_mon = s->n_mon;
+        memcpy(g->floor, s->floor, sizeof g->floor); g->n_floor = s->n_floor;
+    } else make_level(g, to);
+    char want = to > g->dlvl ? T_UP : T_DOWN;
+    g->dlvl = to;
+    for (int y = 0; y < MAP_H; y++) for (int x = 0; x < MAP_W; x++)
+        if (g->tile[y][x] == want) { g->px = x; g->py = y; }
+    Monster *m = mon_at(g, g->px, g->py);     /* someone on the stairs steps aside */
+    if (m) for (int d = 0; d < 4; d++) {
+        int nx = g->px + DIR_DX[d], ny = g->py + DIR_DY[d];
+        if (!game_blocks(game_tile(g, nx, ny)) && !mon_at(g, nx, ny)) { m->x = nx; m->y = ny; break; }
+    }
+}
+static int use_stairs(Game *g, int down) {
+    char t = game_tile(g, g->px, g->py);
+    if (down && t != T_DOWN) { pline(g, "There are no stairs down here."); return 0; }
+    if (!down && t != T_UP) { pline(g, "There are no stairs up here."); return 0; }
+    if (encumbrance(g) >= 3) { pline(g, "You can't climb the stairs with this load."); return 0; }
+    if (!down && g->dlvl == 1) { pline(g, "These stairs lead out of the dungeon. Not yet."); return 0; }
+    if (down && g->dlvl >= MAX_LEV) { pline(g, "Rubble blocks the stairs further down."); return 0; }
+    change_level(g, g->dlvl + (down ? 1 : -1));
+    pline(g, down ? "You go down the stairs." : "You climb up the stairs.");
+    return 1;
 }
 
 /* ---------- formulas (see design note) ---------- */
@@ -154,7 +268,8 @@ int mcalcmove(int speed) {            /* NetHack mon.c: mcalcmove, random roundi
     return speed;
 }
 static int abon(const Game *g) {      /* weapon.c: abon (St and Dx, +1 below level 3) */
-    int s = g->st < 6 ? -2 : g->st < 8 ? -1 : g->st < 17 ? 0 : 1;
+    int st = acurr_st(g);
+    int s = st < 6 ? -2 : st < 8 ? -1 : st < 17 ? 0 : 1;
     if (g->xl < 3) s += 1;
     if (g->dx < 4) return s - 3;
     if (g->dx < 6) return s - 2;
@@ -162,7 +277,8 @@ static int abon(const Game *g) {      /* weapon.c: abon (St and Dx, +1 below lev
     if (g->dx < 14) return s;
     return s + g->dx - 14;
 }
-static int dbon(const Game *g) { return g->st < 6 ? -1 : g->st < 16 ? 0 : g->st < 18 ? 1 : 2; }
+static int dbon(const Game *g) { int st = acurr_st(g); return st < 6 ? -1 : st < 16 ? 0 : st < 18 ? 1 : 2; }
+int acurr_st(const Game *g) { return g->st - (g->uhs >= UHS_WEAK); }   /* Weak costs 1 St */
 long newuexp(int lev) {               /* exper.c: newuexp */
     if (lev < 1) return 0;
     if (lev < 10) return 10L * (1L << lev);
@@ -180,7 +296,7 @@ static int flank_bonus(int def_facing, int dx, int dy) {
 }
 int hero_to_hit(const Game *g, const Monster *m) {
     /* uhitm.c: find_roll_to_hit: 1 + Luck + abon + AC + uhitinc + level (+ weapon to-hit) */
-    int tmp = 1 + 0 + abon(g) + SPECIES[m->sp].ac + 0 + g->xl + g->wep_ench;
+    int tmp = 1 + 0 + abon(g) + SPECIES[m->sp].ac + 0 + g->xl + wep_hitbon(g);
     if (m->flee) tmp += 2;
     if (m->asleep) tmp += 2;
     tmp += flank_bonus(m->facing, g->px - m->x, g->py - m->y);
@@ -195,7 +311,7 @@ int mon_to_hit(const Game *g, const Monster *m) {
 }
 
 /* ---------- vision ---------- */
-static int clear_line(const Game *g, int x0, int y0, int x1, int y1) {
+int clear_line(const Game *g, int x0, int y0, int x1, int y1) {
     int dx = abs(x1 - x0), dy = -abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, err = dx + dy;
     for (;;) {
         if (x0 == x1 && y0 == y1) return 1;
@@ -239,8 +355,7 @@ static void kill_mon(Game *g, Monster *m) {
     const Species *s = &SPECIES[m->sp];
     m->alive = 0;
     pline(g, "You kill the %s!", s->name);
-    char nm[32]; snprintf(nm, sizeof nm, "%s corpse", s->name);
-    add_item(g, '%', s->colour, m->x, m->y, nm);
+    corpse_drop(g, m->sp, m->x, m->y);
     hero_gain_xp(g, species_xp(m->sp));
 }
 static void hero_attack(Game *g, Monster *m) {
@@ -248,7 +363,7 @@ static void hero_attack(Game *g, Monster *m) {
     int tmp = hero_to_hit(g, m);
     m->asleep = 0;
     if (tmp > rnd(20)) {
-        int dmg = rnd(g->wep_dice) + g->wep_ench + dbon(g);
+        int dmg = wep_damage(g) + dbon(g);
         if (dmg < 1) dmg = 1;
         m->hp -= dmg;
         if (m->hp <= 0) kill_mon(g, m);
@@ -257,20 +372,24 @@ static void hero_attack(Game *g, Monster *m) {
 }
 /* returns 1 if the action took time */
 static int try_step(Game *g, int dir) {
+    int stumble = 0;
+    if (g->confused && !rn2(5)) { dir = rn2(4); stumble = 1; }   /* hack.c: confdir */
     int nx = g->px + DIR_DX[dir], ny = g->py + DIR_DY[dir];
     char t = game_tile(g, nx, ny);
     Monster *m = mon_at(g, nx, ny);
     if (m) {
-        if (dir == g->facing) { hero_attack(g, m); return 1; }
+        if (dir == g->facing || stumble) { hero_attack(g, m); return 1; }
         pline(g, "You must face the %s to fight it.", SPECIES[m->sp].name);
         return 0;
     }
-    if (t == T_WALL) { pline(g, "You bump into the wall."); return 0; }
+    if (t == T_WALL) { pline(g, "You bump into the wall."); return stumble; }
     if (t == T_DOOR_C) { pline(g, "The door is closed."); return 0; }
+    if (encumbrance(g) >= 5) { pline(g, "You are carrying too much to move."); return 0; }
     g->px = nx; g->py = ny;
-    const Item *it = item_at(g, nx, ny);
-    if (it) pline(g, "You see here a %s.", it->name);
-    else if (t == T_DOWN) pline(g, "There is a staircase down here.");
+    int n = floor_count(g, nx, ny), top = floor_top(g, nx, ny);
+    if (n == 1) { char nm[MSG_LEN]; obj_name(g, &g->floor[top], nm, sizeof nm); pline(g, "You see here %s.", nm); }
+    else if (n > 1) pline(g, "There are several objects here.");
+    if (t == T_DOWN) pline(g, "There is a staircase down here.");
     else if (t == T_UP) pline(g, "There is a staircase up here.");
     return 1;
 }
@@ -293,14 +412,18 @@ static int door_ahead(Game *g, int open) {
 static void look(Game *g) {
     int x = g->px + DIR_DX[g->facing], y = g->py + DIR_DY[g->facing];
     Monster *m = mon_at(g, x, y);
-    const Item *it = item_at(g, x, y);
+    int it = floor_top(g, x, y);
     char t = game_tile(g, x, y);
     if (m) pline(g, "%c  a %s%s.", SPECIES[m->sp].sym, m->asleep ? "sleeping " : "", SPECIES[m->sp].name);
-    else if (it) pline(g, "%c  a %s.", it->glyph, it->name);
+    else if (it >= 0) {
+        char nm[MSG_LEN]; obj_name(g, &g->floor[it], nm, sizeof nm);
+        pline(g, "%c  %s%s.", obj_glyph(g->floor[it].type), nm, floor_count(g, x, y) > 1 ? " and more" : "");
+    }
     else if (t == T_WALL) pline(g, "#  a stone wall.");
     else if (t == T_DOOR_C) pline(g, "+  a closed door.");
     else if (t == T_DOOR_O) pline(g, "'  an open door.");
     else if (t == T_DOWN) pline(g, ">  a staircase down.");
+    else if (t == T_UP) pline(g, "<  a staircase up.");
     else pline(g, ".  the floor.");
 }
 
@@ -329,6 +452,13 @@ static int can_see_hero(const Game *g, const Monster *m) {
     if (d > 8) return 0;
     return clear_line(g, m->x, m->y, g->px, g->py);
 }
+void hero_die(Game *g, const char *killer) {
+    if (g->state != STATE_PLAY) return;
+    g->state = STATE_DEAD;
+    snprintf(g->killer, sizeof g->killer, "%s", killer);
+    g->ui_mode = UI_NONE; g->helpless = 0;
+    pline(g, "You die...");
+}
 static void mon_attack(Game *g, Monster *m) {
     const Species *s = &SPECIES[m->sp];
     int behind = flank_bonus(g->facing, m->x - g->px, m->y - g->py) == 4;
@@ -338,9 +468,8 @@ static void mon_attack(Game *g, Monster *m) {
         g->hp -= dmg;
         pline(g, behind ? "The %s %s you from behind!" : "The %s %s!", s->name, s->hitverb);
         if (g->hp <= 0 && g->state == STATE_PLAY) {
-            g->state = STATE_DEAD;
-            snprintf(g->killer, sizeof g->killer, "killed by a %s", s->name);
-            pline(g, "You die...");
+            char k[48]; snprintf(k, sizeof k, "killed by a %s", s->name);
+            hero_die(g, k);
         }
     } else pline(g, "The %s misses.", s->name);
 }
@@ -402,7 +531,19 @@ static void regen_hp(Game *g) {   /* allmain.c: regen_hp, level <= 9 branch */
     else if (g->turn % 3 == 0) g->hp++;
 }
 /* the hero has spent NORMAL_SPEED; run the world until it is the hero's turn again */
-static void run_world(Game *g) {
+void turn_effects(Game *g);           /* items.c: hunger, sickness, timers, rot */
+static int hero_moveamt(const Game *g) {   /* allmain.c: encumbrance slows the hero */
+    int m = NORMAL_SPEED;
+    switch (encumbrance(g)) {
+    case 0: break;
+    case 1: m -= m / 4; break;
+    case 2: m -= m / 2; break;
+    case 3: m -= m * 3 / 4; break;
+    default: m -= m * 7 / 8; break;
+    }
+    return m;
+}
+void run_world(Game *g) {
     g->movement -= NORMAL_SPEED;
     for (;;) {
         int any;
@@ -413,13 +554,32 @@ static void run_world(Game *g) {
         if (g->state != STATE_PLAY || g->movement >= NORMAL_SPEED) break;
         if (!any) {
             for (int i = 0; i < g->n_mon; i++) if (g->mon[i].alive) g->mon[i].movement += mcalcmove(SPECIES[g->mon[i].sp].speed);
-            g->movement += NORMAL_SPEED;
+            g->movement += hero_moveamt(g);
             g->turn++;
             regen_hp(g);
+            turn_effects(g);
         }
     }
 }
 
+static int awake_adjacent(Game *g) {
+    for (int d = 0; d < 4; d++) {
+        Monster *m = mon_at(g, g->px + DIR_DX[d], g->py + DIR_DY[d]);
+        if (m && !m->asleep && !m->flee) return 1;
+    }
+    return 0;
+}
+/* spend n hero actions (eating, putting on armour); stops early if interruptible and
+   something attacks or stands next to you. Returns how many were spent. */
+int pass_turns(Game *g, int n, int interruptible) {
+    for (int i = 0; i < n; i++) {
+        int hp0 = g->hp;
+        run_world(g);
+        if (g->state != STATE_PLAY) return i + 1;
+        if (interruptible && i + 1 < n && (g->hp < hp0 || awake_adjacent(g))) return i + 1;
+    }
+    return n;
+}
 static void update_alerts(Game *g) {
     int f = g->facing, l = (f + 3) & 3, r = (f + 1) & 3, b = (f + 2) & 3;
     Monster *m;
@@ -428,7 +588,19 @@ static void update_alerts(Game *g) {
     m = mon_at(g, g->px + DIR_DX[b], g->py + DIR_DY[b]); g->alert_b = m ? SPECIES[m->sp].sym : 0;
 }
 
-void game_command(Game *g, int cmd) {
+static void after_action(Game *g) {
+    /* asleep or fainted: the world goes on without you */
+    if (g->helpless > 0 && g->state == STATE_PLAY) {
+        while (g->helpless > 0 && g->state == STATE_PLAY) { g->helpless--; run_world(g); }
+        if (g->state == STATE_PLAY) pline(g, "You can move again.");
+    }
+    game_update_vision(g);
+    update_alerts(g);
+}
+
+void game_command(Game *g, int cmd) { game_input(g, cmd, 0); }
+
+void game_input(Game *g, int cmd, int ch) {
     /* a key while --More-- is showing just pages the messages */
     if (g->msg_cur < g->n_msgs && msg_page_end(g) < g->n_msgs) {
         g->msg_cur = msg_page_end(g);
@@ -447,6 +619,12 @@ void game_command(Game *g, int cmd) {
         g->show_fullmap = 0; g->show_history = 0;
         if (cmd != CMD_QUIT) return;
     }
+    if (g->ui_mode != UI_NONE) {          /* a prompt or menu takes the raw key */
+        g->n_msgs = 0; g->msg_cur = 0;
+        items_ui_key(g, ch);
+        after_action(g);
+        return;
+    }
     g->n_msgs = 0; g->msg_cur = 0;
     int took = 0;
     switch (cmd) {
@@ -459,7 +637,7 @@ void game_command(Game *g, int cmd) {
     case CMD_FIGHT: {
         Monster *m = mon_at(g, g->px + DIR_DX[g->facing], g->py + DIR_DY[g->facing]);
         if (m) { hero_attack(g, m); took = 1; }
-        else { pline(g, "You harmlessly attack thin air."); took = 1; }
+        else { pline(g, "You swing at empty air."); took = 1; }
         break;
     }
     case CMD_OPEN:     took = door_ahead(g, 1); break;
@@ -470,9 +648,13 @@ void game_command(Game *g, int cmd) {
     case CMD_FULLMAP:  g->show_fullmap = 1; break;
     case CMD_HISTORY:  g->show_history = 1; break;
     case CMD_QUIT:     g->quit = 1; break;
+    case CMD_UP:       took = use_stairs(g, 0); break;
+    case CMD_DOWN:     took = use_stairs(g, 1); break;
+    case CMD_INV: case CMD_PICKUP: case CMD_DROP: case CMD_EAT: case CMD_QUAFF: case CMD_READ:
+    case CMD_WIELD: case CMD_WEAR: case CMD_TAKEOFF: case CMD_LOOKHERE: case CMD_DISCO:
+        items_command(g, cmd); break;      /* spends its own time */
     default: break;
     }
     if (took) run_world(g);
-    game_update_vision(g);
-    update_alerts(g);
+    after_action(g);
 }

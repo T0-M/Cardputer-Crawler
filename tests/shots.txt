@@ -1,9 +1,15 @@
-# name|seed|keys   (; fwd  . back  , / turn  l ' strafe  o c door  F fight  s wait  h log  \t minimap  M map)
+# name|seed|keys   (\U \D fwd/back  \L \R turn  [ ] strafe  , pick up  i inv  e q r eat/quaff/read  F fight  s wait  h log  \t minimap  M map)
 start|1|
-corridor_step|1|;
+corridor_step|1|\U
 fight|1|FFFF
 fight_minimap|1|FFF\t
 two_jackals_dead|1|FFFFFFFFFFFFFFF
 message_log|1|FFFFFh
-death|9|ssssssssssssssss
-fullmap_after_fight|1|FFFFFFFFFFFFFFF;;;M
+death|9|sssssssssssssssss
+fullmap_after_fight|1|FFFFFFFFFFFFFFF\U\U\UM
+inventory|1|i
+wield_menu|1|w?
+pickup_scroll|1|FFFFFFFFFFFFFFF\U\U\U]\D,
+eat_corpse_prompt|1|FFFFFFFFFFFFFFF\Ue
+read_prompt|1|FFFFFFFFFFFFFFF\U\U\U]\D,r
+satiated|1|FFFFFFFFFFFFFFF\Uey\U\U\U\U\U

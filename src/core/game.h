@@ -2,11 +2,15 @@
 #ifndef GAME_H
 #define GAME_H
 #include <stdint.h>
+#include "obj.h"
 
 #define MAP_W 32
 #define MAP_H 20
 #define MAX_MON 32
-#define MAX_ITEM 48
+#define MAX_ITEM 64
+#define INV_MAX 26
+#define MAX_LEV 2
+#define MENU_MAX 40
 #define MSG_LEN 64
 #define MAX_MSGS 12
 #define HIST_LEN 16
@@ -24,7 +28,6 @@ extern const int DIR_DX[4], DIR_DY[4];
 
 enum { CLR_BROWN, CLR_RED, CLR_BLUE, CLR_GREEN, CLR_GREY, CLR_YELLOW, CLR_MAGENTA, CLR_COUNT };
 
-typedef struct { char glyph; uint8_t colour; int x, y; char name[32]; } Item;
 typedef struct {
     int sp, x, y, hp, hpmax, movement, facing;
     uint8_t asleep, flee, alive;
@@ -34,20 +37,50 @@ typedef struct { char glyph; uint8_t colour, is_monster; int x, y; } Thing;
 
 enum { CMD_NONE, CMD_FWD, CMD_BACK, CMD_STRAFE_L, CMD_STRAFE_R, CMD_TURN_L, CMD_TURN_R,
        CMD_OPEN, CMD_CLOSE, CMD_WAIT, CMD_LOOK, CMD_FIGHT, CMD_MINIMAP, CMD_FULLMAP,
-       CMD_HISTORY, CMD_QUIT, CMD_ANYKEY };
+       CMD_HISTORY, CMD_QUIT, CMD_ANYKEY,
+       CMD_INV, CMD_PICKUP, CMD_DROP, CMD_EAT, CMD_QUAFF, CMD_READ, CMD_WIELD, CMD_WEAR,
+       CMD_TAKEOFF, CMD_LOOKHERE, CMD_DISCO, CMD_UP, CMD_DOWN };
 
 enum { STATE_PLAY, STATE_DEAD };
+enum { UHS_SATIATED, UHS_NOT_HUNGRY, UHS_HUNGRY, UHS_WEAK, UHS_FAINTING };
+/* what the next key goes to */
+enum { UI_NONE, UI_PROMPT, UI_MENU };
+/* menu kinds: a plain list, or one where a letter picks an item for ui_act */
+enum { MENU_LIST, MENU_PICK, MENU_PICKUP };
+/* actions that take an item */
+enum { ACT_NONE, ACT_EAT, ACT_QUAFF, ACT_READ, ACT_WIELD, ACT_WEAR, ACT_TAKEOFF, ACT_DROP,
+       ACT_IDENTIFY, ACT_EAT_FLOOR };
+
+typedef struct {
+    char tile[MAP_H][MAP_W];
+    uint8_t lit[MAP_H][MAP_W], seen[MAP_H][MAP_W];
+    Monster mon[MAX_MON]; int n_mon;
+    Obj floor[MAX_ITEM]; int n_floor;
+    int made;
+} LevelSave;
 
 typedef struct {
     char tile[MAP_H][MAP_W];
     uint8_t lit[MAP_H][MAP_W];
     uint8_t seen[MAP_H][MAP_W];
     Monster mon[MAX_MON]; int n_mon;
-    Item item[MAX_ITEM];  int n_item;
+    Obj floor[MAX_ITEM]; int n_floor;
+    LevelSave saved[MAX_LEV + 1];    /* levels you are not on, by dlvl */
     /* hero */
     int px, py, facing, movement;
-    int hp, hpmax, pw, pwmax, ac, xl, exp, gold, dlvl, st, dx;
-    int wep_dice, wep_ench;          /* long sword d8, +1 */
+    int hp, hpmax, pw, pwmax, ac, xl, exp, gold, dlvl, st, dx, con;
+    Obj inv[INV_MAX];                /* slot i is letter 'a'+i; type -1 = empty */
+    int w_wep, w_arm[SLOT_COUNT];    /* inventory slot or -1 */
+    int uhunger, uhs;
+    int sick, confused, helpless;    /* turns left */
+    int canchoke;                    /* started this meal satiated */
+    char sick_cause[40];
+    uint8_t oknown[O_COUNT], appear[O_COUNT];
+    /* prompts and menus */
+    int ui_mode, ui_act, ui_count, menu_kind, menu_page;
+    char ui_prompt[128];
+    char menu_title[MSG_LEN];
+    char menu_line[MENU_MAX][MSG_LEN]; char menu_key[MENU_MAX]; int menu_n;
     long turn;
     uint64_t seed;
     int state;
@@ -61,6 +94,8 @@ typedef struct {
 
 void game_init(Game *g, uint64_t seed);
 void game_command(Game *g, int cmd);
+/* cmd from the keymap plus the raw character, which prompts and menus use (27 Esc, 13 Enter) */
+void game_input(Game *g, int cmd, int ch);
 char game_tile(const Game *g, int x, int y);
 int  game_blocks(char t);
 int  game_thing_at(const Game *g, int x, int y, Thing *out);   /* monster before item */
@@ -69,6 +104,13 @@ void game_update_vision(Game *g);
 /* the top-line text for the current page of messages; returns 1 if --More-- follows */
 int  game_msg_page(const Game *g, char *out, int outlen);
 void pline(Game *g, const char *fmt, ...);
+/* items (items.c) */
+void obj_name(const Game *g, const Obj *o, char *buf, int len);   /* "a +1 long sword" */
+int  inv_weight(const Game *g);
+int  weight_cap(const Game *g);
+int  encumbrance(const Game *g);     /* 0 unencumbered .. 5 overloaded */
+extern const char *const ENC_NAME[6];
+extern const char *const UHS_NAME[5];
 /* exposed for tests */
 int  mcalcmove(int speed);
 int  hero_to_hit(const Game *g, const Monster *m);

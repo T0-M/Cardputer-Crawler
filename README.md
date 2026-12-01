@@ -1,4 +1,4 @@
-# Cardputer crawler: Milestone 2 (turn engine and combat)
+# Cardputer crawler: Milestone 3 (items)
 
 A first-person, turn-based dungeon view for the M5Stack CardputerZero (320×170), drawn by a textured grid raycaster in the hand-drawn style approved in Milestone 0. Monsters and items are NetHack-style letters for now.
 
@@ -27,21 +27,41 @@ make golden              # re-record goldens after an intended visual change
 ./bin/crawler-headless --bench 100     # make headless first
 ```
 
-## Keys (default keymap from m0/step3-keymap.md)
+## Keys
+
+Movement uses the CardputerZero's printed arrows (**Fn + F X Z C**, or the arrow keys on a desktop). Everything else follows NetHack.
 
 | Key | Action | | Key | Action |
 |---|---|---|---|---|
-| `;` or ↑ | forward | | `o` / `c` | open / close the door ahead |
-| `.` or ↓ | back | | `L` | look at the square ahead |
-| `,` or ← | turn left | | `s` | wait a turn |
-| `/` or → | turn right | | `Tab` | toggle minimap |
-| `l` | strafe left | | `M` | full map (any key closes) |
-| `'` | strafe right | | `S` | quit |
-| `F` | fight ahead (even if empty) | | `h` | message history |
+| Fn+F / ↑ | forward | | `,` or `g` | pick up |
+| Fn+X / ↓ | back | | `d` | drop |
+| Fn+Z / ← | turn left | | `i` | inventory |
+| Fn+C / → | turn right | | `e` `q` `r` | eat, drink (quaff), read |
+| Shift+Fn+Z/C, `[` `]` | strafe left / right | | `w` `W` `T` | wield, wear, take off |
+| `<` `>` | climb / descend stairs | | `:` | look here |
+| `F` | fight ahead (even if empty) | | `;` or `L` | look at the square ahead |
+| `.` or `s` | rest / search one turn | | `\` | discoveries |
+| `o` / `c` | open / close the door ahead | | `h` | message history |
+| `Tab` | toggle minimap | | `M` | full map |
+| `S` | quit | | Esc | cancel a prompt or menu |
 
-Stepping forward into a monster attacks it. You can only attack what you face: strafing or backing into a monster costs nothing and tells you to turn.
+Item prompts take the item's letter. `?` lists the items that fit and `*` lists everything. Stepping forward into a monster attacks it. You can only attack what you face: strafing or backing into a monster costs nothing and tells you to turn.
 
-## Milestone 2: turn engine and combat
+## Milestone 3: items
+
+The design note is `docs/m3-items.md`: NetHack 3.6.7's object, inventory, hunger and identification rules in our own words, with file and function, plus our changes.
+
+- [x] Our own table of 33 object types: 7 weapons, 7 armour pieces, 4 foods (with corpses), 8 potions, 7 scrolls, gold. Random generation follows NetHack's curse and enchantment odds
+- [x] Inventory a–z with stacking, class-grouped menus, weight and carrying capacity. Burdened to Overloaded slow you down as in NetHack
+- [x] Pick up (menu when several things lie there), drop, wield (cursed weapons weld), wear and take off with delays (cursed armour sticks), AC from worn armour
+- [x] Hunger: 900 to start, Hungry, Weak (−1 St), Fainting, starvation; multi-turn meals that can be interrupted (partly eaten food remembers what's left); choking if you overeat while Satiated
+- [x] Corpses: chance to leave one, eating time from weight, rot, food poisoning (deadly unless cured), and they rot away after about 250 turns
+- [x] Potions and scrolls get shuffled appearances each game (our own colour words and invented labels). Types become known when the effect is obvious. Scroll of identify; discoveries list (`\`)
+- [x] A small second level so `<` and `>` work (real dungeon generation is Milestone 4)
+- [x] Keyboard: Fn+F/X/Z/C move on the device, NetHack letters for everything else
+- [x] 81 unit tests and 14 golden screenshots
+
+## Milestone 2: turn engine and combat (done)
 
 The design note is `docs/m2-turn-and-combat.md`: NetHack 3.6.7's formulas described in our own words, with file and function, plus our adaptations.
 
