@@ -1,0 +1,15 @@
+/* render/render.h - draws the game into a palette-indexed 320x170 framebuffer. */
+#ifndef RENDER_H
+#define RENDER_H
+#include <stdint.h>
+#include "../core/game.h"
+
+#define SCR_W 320
+#define SCR_H 170
+#define VIEW_Y 10
+#define VIEW_H 132
+
+void render_init(void);
+void render_frame(const Game *g, uint8_t fb[SCR_H][SCR_W]);
+const uint32_t *render_palette(void);   /* 256 entries, 0xRRGGBB */
+#endif

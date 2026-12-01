@@ -1,0 +1,70 @@
+/* main.c - game loop. Options:
+     --scale N        window scale (desktop) / max scale (device)
+     --keys STR       feed these keys first ("\t" = Tab); with --shot, runs headless
+     --shot FILE.ppm  write the frame after --keys to a PPM file and exit
+     --bench N        render N frames and print the time per frame, then exit
+     --seed N         RNG seed (default 1); seed + keys reproduce a game exactly */
+#define _POSIX_C_SOURCE 199309L
+#include "core/game.h"
+#include "render/render.h"
+#include "platform/platform.h"
+#include "keymap.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+static uint8_t FB[SCR_H][SCR_W];
+
+static int write_ppm(const char *path) {
+    FILE *f = fopen(path, "wb"); if (!f) { perror(path); return 1; }
+    const uint32_t *pal = render_palette();
+    fprintf(f, "P6\n%d %d\n255\n", SCR_W, SCR_H);
+    for (int y = 0; y < SCR_H; y++) for (int x = 0; x < SCR_W; x++) {
+        uint32_t c = pal[FB[y][x]];
+        fputc(c >> 16 & 255, f); fputc(c >> 8 & 255, f); fputc(c & 255, f);
+    }
+    return fclose(f) != 0;
+}
+
+static void feed(Game *g, const char *keys) {
+    for (const char *p = keys; *p; p++) {
+        int k = (unsigned char)*p;
+        if (*p == '\\' && p[1] == 't') { k = KEY_TAB; p++; }
+        game_command(g, keymap_command(k));
+    }
+}
+
+int main(int argc, char **argv) {
+    int scale = 3, bench = 0; unsigned long long seed = 1; const char *keys = NULL, *shot = NULL;
+    for (int i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "--scale") && i + 1 < argc) scale = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--keys") && i + 1 < argc) keys = argv[++i];
+        else if (!strcmp(argv[i], "--shot") && i + 1 < argc) shot = argv[++i];
+        else if (!strcmp(argv[i], "--bench") && i + 1 < argc) bench = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--seed") && i + 1 < argc) seed = strtoull(argv[++i], NULL, 10);
+        else { fprintf(stderr, "usage: %s [--scale N] [--keys STR] [--shot FILE.ppm] [--bench N] [--seed N]\n", argv[0]); return 2; }
+    }
+    static Game g;
+    game_init(&g, seed);
+    render_init();
+    if (keys) feed(&g, keys);
+    if (shot) { render_frame(&g, FB); return write_ppm(shot); }
+    if (bench > 0) {
+        struct timespec a, b; clock_gettime(CLOCK_MONOTONIC, &a);
+        for (int i = 0; i < bench; i++) { render_frame(&g, FB); g.facing = (g.facing + (i % 7 == 6)) & 3; }
+        clock_gettime(CLOCK_MONOTONIC, &b);
+        double ms = ((b.tv_sec - a.tv_sec) * 1e3 + (b.tv_nsec - a.tv_nsec) / 1e6) / bench;
+        printf("%.2f ms per frame (%d frames)\n", ms, bench);
+        return 0;
+    }
+    if (plat_init(SCR_W, SCR_H, scale) != 0) return 1;
+    while (!g.quit) {
+        render_frame(&g, FB);
+        plat_present(&FB[0][0], render_palette(), SCR_W, SCR_H);
+        int k = plat_getkey();
+        game_command(&g, keymap_command(k));
+    }
+    plat_quit();
+    return 0;
+}

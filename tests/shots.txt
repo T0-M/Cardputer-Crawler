@@ -1,0 +1,9 @@
+# name|seed|keys   (; fwd  . back  , / turn  l ' strafe  o c door  F fight  s wait  h log  \t minimap  M map)
+start|1|
+corridor_step|1|;
+fight|1|FFFF
+fight_minimap|1|FFF\t
+two_jackals_dead|1|FFFFFFFFFFFFFFF
+message_log|1|FFFFFh
+death|9|ssssssssssssssss
+fullmap_after_fight|1|FFFFFFFFFFFFFFF;;;M

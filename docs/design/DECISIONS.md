@@ -1,0 +1,30 @@
+# DECISIONS.md
+
+Log of design decisions: date, decision, reason. Newest at the bottom.
+
+| Date | Decision | Reason |
+|---|---|---|
+| 2026-11-30 | Scope of the first session is Milestone 0 only (design, no code) | admin's instruction |
+| 2026-11-30 | **No pet or companion** | admin's choice. It keeps the game strictly one-hero and removes the `dog.c` work |
+| 2026-11-30 | **Serious tone** | admin's choice |
+| 2026-11-30 | **Session shape:** permadeath runs can be short, but a full game is very deep, as in NetHack | admin's choice |
+| 2026-11-30 | No repository yet. Docs live in the project folder until one is created | admin's choice |
+| 2026-11-30 | Minimap is **hidden by default and toggled with Tab** | admin: saves screen space for the 3D view |
+| 2026-12-01 | **The 3D view is pixel graphics, not text characters**. The UI stays text | admin chose this on a decision card after seeing the mock-ups. Text characters at 40×15 couldn't reach the detail of the reference images |
+| 2026-12-01 | **Hand-drawn style:** textured raycaster, dithered ramps for each material, ink outlines, parchment minimap | admin approved the `mockups/handdrawn/` set ("Looks good go ahead") |
+| 2026-12-01 | Platform backend is **SDL2 and/or Linux framebuffer** instead of ncurses | Follows from the pixel view |
+| 2026-12-01 | Enemy art is **open work** | admin: "we'll have to work on the enemies" |
+| 2026-12-01 | **Monsters and items are NetHack-style letters in the 3D view for now**: dithered, inked, distance-scaled billboards. Sprites deferred | admin: "Enemies should be kept as ascii letters ie nethack style for now" |
+| 2026-12-01 | ASCII fallback renderer **dropped** | admin chose "Pixel 3D view, text UI" over keeping a fallback |
+| 2026-12-01 | **Keymap adopted:** movement on the arrow-printed cluster `; . , / l '`, NetHack letters kept, WASD as a preset. Assumes a Cardputer-style keyboard | admin: "Go ahead with recommended". Avoids displacing six core NetHack commands |
+| 2026-12-01 | *(Proposed, not decided)* Adjacent creatures beside or behind you are always shown in the alerts | Makes up for losing NetHack's whole-room view in first person |
+| 2026-12-01 | **Licence approach B: clean-room reimplementation.** The game's own licence is chosen later | admin chose this on a decision card. The raycaster leaves little NetHack code worth reusing, and B keeps every release option open |
+| 2026-12-01 | **Premise and title left open** for now (options in `step2-licence-premise-titles.md`) | admin's choice |
+| 2026-12-01 | Milestone 1 prototype: **turning takes no game time** (provisional, to revisit in the Milestone 2 turn-engine design) | Grimrock-style. Facing changes are free so the player can look around safely |
+| 2026-12-01 | UI text uses the **X11 misc-fixed 5×8 font** (public domain), giving 64 columns at 320 px | No licence burden. Readable at 1.9" |
+| 2026-12-01 | Device backend is the **raw Linux framebuffer** plus raw terminal input, with no dependencies. SDL2 is desktop-only for now | Fewest moving parts on the device. SDL2 under KMSDRM stays an option |
+| 2026-12-01 | **No night-time / day-night cycle.** Outdoors is always day, and NPCs have no time-of-day schedules | admin: "Let's drop the night time option." It also removes the night palette and the night vision rules |
+| 2026-12-01 | Milestone 2: **NetHack's movement-point loop**, including mcalcmove's random rounding to multiples of 12 | Fast and slow creatures feel different, and free turns can't be predicted (no melee kiting) |
+| 2026-12-01 | **Flanking bonuses for both sides:** +2 to-hit from the side, +4 from behind, against the defender's facing | Brief's Grimrock-style positioning. Makes the alert strip matter |
+| 2026-12-01 | **You can only attack the square you face.** Strafing or backing into a monster costs no time | Facing is a core pillar. Avoids accidental sideways attacks |
+| 2026-12-01 | Monster table is our own (jackal, sewer rat, newt, gnome, cave bat), with values informed by NetHack | Clean-room approach B |
