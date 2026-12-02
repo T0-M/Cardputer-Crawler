@@ -131,7 +131,7 @@ static float ceil_tex(float wx, float wy, uint8_t *mat) {
 }
 
 /* ---- outdoors ---- */
-static int roadish(char t) { return t == T_ROAD || t == T_DOWN; }
+static int roadish(char t) { return t == T_ROAD || t == T_DOWN || t == T_GATE; }
 static float ground_tex(const Game *g, float wx, float wy, uint8_t *mat, uint32_t *oid) {
     int cx = (int)floorf(wx), cy = (int)floorf(wy);
     int inb = cx >= 0 && cy >= 0 && cx < MAP_W && cy < MAP_H;
@@ -239,6 +239,28 @@ static void draw_tree(int tx, int ty, float z, float sxc, float f, float cy, int
     }
 }
 
+/* a gate (scroll of return): an upright oval of blue light with a slow swirl inside */
+static void draw_gate(int gx, int gy, float z, float sxc, float f, float cy, int vw, uint32_t oid) {
+    float ph = f * 1.0f / z, pw = f * 0.8f / z, bot = cy + f * 0.5f / z;
+    int x0 = (int)floorf(sxc - pw / 2), x1 = (int)ceilf(sxc + pw / 2), y0 = (int)floorf(bot - ph);
+    for (int y = y0 < 0 ? 0 : y0; y < VIEW_H && y < (int)bot; y++) {
+        float ly = (bot - (y + 0.5f)) / ph;                    /* 0..1 */
+        for (int x = x0 < 0 ? 0 : x0; x < vw && x <= x1; x++) {
+            if (z >= G_z[y][x]) continue;
+            float lx = (x + 0.5f - sxc) / pw;
+            float ex = lx / 0.42f, ey = (ly - 0.52f) / 0.46f, r = sqrtf(ex * ex + ey * ey);
+            if (r > 1.0f) continue;
+            float l;
+            if (r > 0.86f) l = 0.95f - 0.3f * (r - 0.86f) / 0.14f;                   /* bright rim */
+            else {
+                float a = atan2f(ey, ex);
+                l = 0.42f + 0.28f * sinf(a * 3 + r * 9 + gx + gy) + 0.12f * (fbm(ex * 4 + gx, ey * 4 + gy, 2) - 0.5f);
+            }
+            G_lum[y][x] = l; G_mat[y][x] = M_LETTER0 + CLR_BLUE; G_z[y][x] = z; G_oid[y][x] = oid;
+        }
+    }
+}
+
 static float glyph_sample(char ch, float gx, float gy) {
     /* bilinear sample of the 5x8 glyph, for smooth outlines when scaled up */
     if (ch < 32 || ch > 126) return 0;
@@ -337,6 +359,22 @@ void view3d_draw(const Game *g, uint8_t fb[SCR_H][SCR_W], int vw) {
             int tx = tq[k] % MAP_W, ty = tq[k] / MAP_W;
             float rx = tx + 0.5f - camx, ry = ty + 0.5f - camy, xx = rx * rgx + ry * rgy;
             draw_tree(tx, ty, tz[k], cx + f * xx / tz[k], f, cy, vw, 3000u + (uint32_t)tq[k]);
+        }
+    }
+
+    /* gates, far to near; a hair behind their square so a letter standing in one shows */
+    for (int pass = 0; pass < 1; pass++) {
+        int gq[8], ng = 0; float gzs[8];
+        for (int ty = 0; ty < MAP_H && ng < 8; ty++) for (int tx = 0; tx < MAP_W && ng < 8; tx++) {
+            if (g->tile[ty][tx] != T_GATE) continue;
+            float rx = tx + 0.5f - camx, ry = ty + 0.5f - camy, z = rx * fwx + ry * fwy;
+            if (z < 0.3f) continue;
+            gq[ng] = ty * MAP_W + tx; gzs[ng] = z; ng++;
+        }
+        for (int k = 0; k < ng; k++) {
+            int tx = gq[k] % MAP_W, ty = gq[k] / MAP_W;
+            float rx = tx + 0.5f - camx, ry = ty + 0.5f - camy, xx = rx * rgx + ry * rgy;
+            draw_gate(tx, ty, gzs[k] + 0.02f, cx + f * xx / gzs[k], f, cy, vw, 4000u + (uint32_t)gq[k]);
         }
     }
 

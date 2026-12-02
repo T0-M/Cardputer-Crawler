@@ -42,6 +42,7 @@ const ObjType OBJ[O_COUNT] = {
     [O_SCR_TELEPORT]      = S("teleportation", 15),
     [O_SCR_MAGIC_MAPPING] = S("magic mapping", 12),
     [O_SCR_LIGHT]         = S("light", 20),
+    [O_SCR_RETURN]        = S("return", 8),      /* ours: home to Fenwold, leaving a gate back */
     [O_GOLD]              = { "gold piece", OC_GOLD, CLR_YELLOW, 1, 0, 0, 0, 0, 1 },
 };
 

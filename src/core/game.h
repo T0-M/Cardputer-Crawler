@@ -30,6 +30,9 @@
 #define T_WATER  '~'
 #define T_TWALL  'W'     /* town and ruin walls */
 #define T_HOUSE  'H'     /* timber-framed house walls */
+#define T_GATE   'O'     /* a shimmering gate opened by a scroll of return */
+#define TOWN_GATE_X 13   /* where the gate home opens in Fenwold, by the shrine */
+#define TOWN_GATE_Y 8
 
 enum { DIR_N, DIR_E, DIR_S, DIR_W };
 extern const int DIR_DX[4], DIR_DY[4];
@@ -101,6 +104,9 @@ typedef struct {
     int talk_sel;
     uint32_t talk_known[8], talk_asked[8];   /* per NPC, a bit per topic */
     int brush;                       /* standing in brush: the next step costs double */
+    int gate_lvl, gate_x, gate_y;    /* the open gate back down (scroll of return); gate_lvl 0 = none */
+    char gate_under;                 /* the tile the dungeon gate stands on */
+    int id_fee;                      /* an identification being paid for (Old Wenna) */
     long turn;
     uint64_t seed;
     int state;

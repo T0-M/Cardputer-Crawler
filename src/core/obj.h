@@ -18,14 +18,14 @@ enum {
     O_POT_FRUIT_JUICE, O_POT_SICKNESS, O_POT_WATER,
     /* scrolls */
     O_SCR_IDENTIFY, O_SCR_ENCHANT_WEAPON, O_SCR_ENCHANT_ARMOR, O_SCR_REMOVE_CURSE,
-    O_SCR_TELEPORT, O_SCR_MAGIC_MAPPING, O_SCR_LIGHT,
+    O_SCR_TELEPORT, O_SCR_MAGIC_MAPPING, O_SCR_LIGHT, O_SCR_RETURN,
     O_GOLD,
     O_COUNT
 };
 #define O_POT_FIRST O_POT_HEALING
 #define O_POT_SHUFFLED_LAST O_POT_SICKNESS
 #define O_SCR_FIRST O_SCR_IDENTIFY
-#define O_SCR_LAST O_SCR_LIGHT
+#define O_SCR_LAST O_SCR_RETURN
 
 typedef struct {
     const char *name;     /* "long sword", "healing" (potions/scrolls: the type name only) */

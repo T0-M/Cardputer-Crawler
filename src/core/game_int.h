@@ -29,6 +29,11 @@ void spawn_monster(Game *g, int x, int y, int asleep);
 void mklev(Game *g, int dlvl);
 int  inv_add(Game *g, const Obj *o);
 void overworld_make(Game *g);         /* overworld.c */
+void read_return(Game *g);            /* scroll of return (game.c) */
+int  use_gate(Game *g);
+void identify_prompt(Game *g, int fee);
+int  unknown_items(const Game *g);   /* items.c: a paid identification */
+void talk_resume(Game *g, const char *reply);
 void talk_start(Game *g, Monster *m);
 void talk_key(Game *g, int cmd, int ch);
 int  npc_colour(int npc);

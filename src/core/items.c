@@ -289,6 +289,7 @@ static void menu_add(Game *g, char key, const char *text) {
     g->menu_n++;
 }
 static void ui_close(Game *g) { g->ui_mode = UI_NONE; g->ui_act = ACT_NONE; }
+static int ask_item(Game *g, int act, const char *question);
 
 static int act_accepts(const Game *g, int act, int slot) {
     const Obj *o = &g->inv[slot];
@@ -689,6 +690,9 @@ static void do_read(Game *g, int slot) {
         }
         pline(g, "The shape of this level forms in your mind.");
         break;
+    case O_SCR_RETURN:
+        read_return(g);
+        break;
     default: {  /* light */
         int on = sc.buc != BUC_CURSED;
         for (int y = g->py - 5; y <= g->py + 5; y++) for (int x = g->px - 5; x <= g->px + 5; x++) {
@@ -705,6 +709,15 @@ static void do_read(Game *g, int slot) {
 }
 
 /* ---------- commands ---------- */
+void identify_prompt(Game *g, int fee) {
+    g->id_fee = fee; g->ui_count = 1;
+    ask_item(g, ACT_IDENTIFY, "What should she look at?");
+}
+int unknown_items(const Game *g) {
+    int n = 0;
+    for (int i = 0; i < INV_MAX; i++) n += act_accepts(g, ACT_IDENTIFY, i);
+    return n;
+}
 void items_init(Game *g) {
     int ap[N_POT_APPEAR], sl[N_SCR_LABEL];
     for (int i = 0; i < N_POT_APPEAR; i++) ap[i] = i;
@@ -809,6 +822,12 @@ static int apply_act(Game *g, int act, int slot) {
         Obj *o = &g->inv[slot];
         g->oknown[o->type] = 1; o->known = o->bknown = 1;
         char nm[MSG_LEN]; inv_name(g, slot, nm, sizeof nm);
+        if (g->id_fee) {                             /* Old Wenna names it and takes her fee */
+            g->gold -= g->id_fee; g->id_fee = 0;
+            char r[256]; snprintf(r, sizeof r, "She turns it over in her hands. \"That's %s.\" (%c)", nm, 'a' + slot);
+            talk_resume(g, r);
+            return 0;
+        }
         pline(g, "%c - %s.", 'a' + slot, nm);
         if (--g->ui_count > 0) {
             int left = 0;
@@ -842,6 +861,7 @@ void items_ui_key(Game *g, int ch) {
             else { ui_close(g); pline(g, "Never mind."); }
             return;
         }
+        if (ch == 27 && g->id_fee) { ui_close(g); g->id_fee = 0; talk_resume(g, "\"Changed your mind? Suit yourself.\""); return; }
         if (ch == 27) { ui_close(g); pline(g, "Never mind."); return; }
         if (ch == '?' || ch == '*') { list_for(g, act, ch == '*'); g->ui_act = act; return; }
         if (act == ACT_WIELD && ch == '-') { ui_close(g); if (do_wield(g, -1)) run_world(g); return; }
@@ -879,6 +899,7 @@ void items_ui_key(Game *g, int ch) {
     if (ch != 27 && ch != 13 && g->menu_kind != MENU_LIST) return;
 close:
     if (g->menu_kind == MENU_PICKUP && g->ui_count > 0) { ui_close(g); run_world(g); return; }
+    if (g->menu_kind == MENU_PICK && ch == 27 && g->id_fee) { ui_close(g); g->id_fee = 0; talk_resume(g, "\"Changed your mind? Suit yourself.\""); return; }
     if (g->menu_kind == MENU_PICK && ch == 27) pline(g, "Never mind.");
     ui_close(g);
 }

@@ -124,6 +124,13 @@ static void draw_map(const Game *g, uint8_t fb[SCR_H][SCR_W], int ox, int oy, in
                     if (xx * xx + yy * yy <= r * r) put(fb, c + xx, y + 1 + r + yy, (xx * xx + yy * yy >= (r - 1) * (r - 1)) ? PAL_MAPINK : PAL_PARCH0 + 1);
                 line(fb, c, y + 2 * r + 1, c, y + ch - 1, PAL_MAPINK);
             }
+            if (t == T_GATE) {                   /* a small blue ring */
+                int c = x + cw / 2, cyy = y + ch / 2, r = (cw < ch ? cw : ch) / 2 - 1;
+                for (int yy = -r; yy <= r; yy++) for (int xx = -r; xx <= r; xx++) {
+                    int d = xx * xx + yy * yy;
+                    if (d <= r * r && d >= (r - 1) * (r - 1)) put(fb, c + xx, cyy + yy, PAL_BLUEINK);
+                }
+            }
             if (t == T_BRUSH) { put(fb, x + 1, y + ch - 2, PAL_MAPINK); put(fb, x + cw / 2, y + ch / 2, PAL_MAPINK); put(fb, x + cw - 2, y + 1, PAL_MAPINK); }
             if (t == T_WATER)
                 for (int yy = y + 1; yy < y + ch; yy += 3) for (int xx = x; xx < x + cw; xx++)

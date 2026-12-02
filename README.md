@@ -44,7 +44,7 @@ Movement uses the CardputerZero's printed arrows (**Fn + F X Z C**, or the arrow
 | `o` / `c` | open / close the door ahead | | `h` | message history |
 | `Tab` | toggle minimap | | `M` | full map |
 | `S` | quit | | Esc | cancel a prompt or menu |
-| Enter | pick up if anything is here, else take the stairs, else talk to who you face, else open the door ahead | | | |
+| Enter | pick up if anything is here, else step through a gate or take the stairs, else talk to who you face, else open the door ahead | | | |
 
 Item prompts take the item's letter. `?` lists the items that fit and `*` lists everything. Stepping forward into a monster attacks it. You can only attack what you face: strafing or backing into a monster costs nothing and tells you to turn.
 
@@ -54,7 +54,7 @@ Each level has one of four looks (sandstone, granite, mossy stone, brick): a pal
 
 ## Milestone 5: the overworld
 
-The game starts on the road outside the walled town of Fenwold. Walk into a villager (or press Enter facing them) to talk, then pick what to say with a number key (or Up/Down and Enter). Esc leaves. The inn sells food, the shrine heals for a donation, and the dungeon starts at the old cistern east of the river. It is always daytime. Design note: `docs/m5-overworld.md`.
+The game starts on the road outside the walled town of Fenwold. Walk into a villager (or press Enter facing them) to talk, then pick what to say with a number key (or Up/Down and Enter). Esc leaves. The inn sells food, the shrine heals for a donation and sells scrolls of return (a gate home and back), Old Wenna identifies items for a fee, and the dungeon starts at the old cistern east of the river. It is always daytime. Design note: `docs/m5-overworld.md`.
 
 ![Road to Fenwold](docs/screenshots/m5_town_road.png) ![Talking to Marta](docs/screenshots/m5_talk.png)
 

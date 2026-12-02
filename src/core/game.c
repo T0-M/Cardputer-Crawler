@@ -276,7 +276,7 @@ void game_init(Game *g, uint64_t seed) {
 }
 
 /* stairs: keep the level you leave, then load or make the one you go to */
-static void change_level(Game *g, int to) {
+static void change_level_at(Game *g, int to, int ax, int ay) {
     LevelSave *s = &g->saved[g->dlvl];
     memcpy(s->tile, g->tile, sizeof g->tile); memcpy(s->lit, g->lit, sizeof g->lit);
     memcpy(s->seen, g->seen, sizeof g->seen); memcpy(s->flags, g->flags, sizeof g->flags);
@@ -291,13 +291,47 @@ static void change_level(Game *g, int to) {
     } else make_level(g, to);
     char want = to > g->dlvl ? T_UP : T_DOWN;
     g->dlvl = to;
-    for (int y = 0; y < MAP_H; y++) for (int x = 0; x < MAP_W; x++)
+    if (ax >= 0) { g->px = ax; g->py = ay; }
+    else for (int y = 0; y < MAP_H; y++) for (int x = 0; x < MAP_W; x++)
         if (g->tile[y][x] == want) { g->px = x; g->py = y; }
     Monster *m = mon_at(g, g->px, g->py);     /* someone on the stairs steps aside */
     if (m) for (int d = 0; d < 4; d++) {
         int nx = g->px + DIR_DX[d], ny = g->py + DIR_DY[d];
         if (!game_solid(game_tile(g, nx, ny)) && !mon_at(g, nx, ny)) { m->x = nx; m->y = ny; break; }
     }
+}
+static void change_level(Game *g, int to) { change_level_at(g, to, -1, -1); }
+
+/* scroll of return: home to Fenwold, leaving a gate on this square that the town gate leads back to */
+void read_return(Game *g) {
+    if (g->dlvl == 0) { pline(g, "The letters flare and fade. You are already above ground."); return; }
+    if (g->gate_lvl) {                            /* only one gate at a time: the old one closes */
+        if (g->gate_lvl == g->dlvl) g->tile[g->gate_y][g->gate_x] = g->gate_under;
+        else g->saved[g->gate_lvl].tile[g->gate_y][g->gate_x] = g->gate_under;
+    }
+    g->gate_lvl = g->dlvl; g->gate_x = g->px; g->gate_y = g->py;
+    g->gate_under = g->tile[g->py][g->px];
+    g->tile[g->py][g->px] = T_GATE;
+    change_level_at(g, 0, TOWN_GATE_X - 1, TOWN_GATE_Y);
+    g->tile[TOWN_GATE_Y][TOWN_GATE_X] = T_GATE;
+    g->facing = DIR_E;
+    pline(g, "The world folds. You stand in Fenwold, beside a shimmering gate.");
+}
+/* stepping into a gate: down from town (and it closes), or home from the dungeon side */
+int use_gate(Game *g) {
+    if (g->dlvl == 0) {
+        if (!g->gate_lvl) return 0;
+        g->tile[TOWN_GATE_Y][TOWN_GATE_X] = T_ROAD;
+        int lv = g->gate_lvl; g->gate_lvl = 0;
+        change_level_at(g, lv, g->gate_x, g->gate_y);
+        g->tile[g->py][g->px] = g->gate_under;
+        pline(g, "You step through the gate. It closes behind you.");
+        return 1;
+    }
+    change_level_at(g, 0, TOWN_GATE_X - 1, TOWN_GATE_Y);
+    g->facing = DIR_E;
+    pline(g, "You step through the gate and come out in Fenwold.");
+    return 1;
 }
 static int use_stairs(Game *g, int down) {
     char t = game_tile(g, g->px, g->py);
@@ -456,6 +490,7 @@ static int try_step(Game *g, int dir) {
     else if (n > 1) pline(g, "There are several objects here.");
     if (t == T_DOWN) pline(g, "There is a staircase down here.");
     else if (t == T_UP) pline(g, "There is a staircase up here.");
+    else if (t == T_GATE) use_gate(g);
     return 1;
 }
 static int door_ahead(Game *g, int open) {
@@ -548,6 +583,8 @@ static void look(Game *g) {
     else if (t == T_ROAD) pline(g, "=  the road.");
     else if (t == T_GRASS) pline(g, "\"  open moorland.");
     else if (t == T_DOWN && g->dlvl == 0) pline(g, ">  worn steps going down into the old cistern.");
+    else if (t == T_GATE && g->dlvl == 0) pline(g, "O  a shimmering gate, back to dungeon level %d.", g->gate_lvl);
+    else if (t == T_GATE) pline(g, "O  a shimmering gate, home to Fenwold.");
     else if (t == T_DOOR_C) pline(g, "+  a closed door.");
     else if (t == T_DOOR_O) pline(g, "'  an open door.");
     else if (t == T_DOWN) pline(g, ">  a staircase down.");
@@ -824,6 +861,7 @@ void game_input(Game *g, int cmd, int ch) {
     case CMD_USE: {    /* Enter: items under you first, then stairs, then the door ahead */
         char here = game_tile(g, g->px, g->py);
         if (floor_count(g, g->px, g->py) > 0) items_command(g, CMD_PICKUP);
+        else if (here == T_GATE) took = use_gate(g);
         else if (here == T_DOWN || here == T_UP) took = use_stairs(g, here == T_DOWN);
         else if (mon_at(g, g->px + DIR_DX[g->facing], g->py + DIR_DY[g->facing]) &&
                  mon_at(g, g->px + DIR_DX[g->facing], g->py + DIR_DY[g->facing])->npc)

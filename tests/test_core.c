@@ -362,6 +362,47 @@ int main(void) {
       key(&g, CMD_FIGHT, 'F'); CHECK(g.turn == t0 && msgs_contain(&g, "strike") && m->alive);
       key(&g, CMD_USE, 13); CHECK(g.ui_mode == UI_TALK);
       key(&g, CMD_NONE, 27); CHECK(g.ui_mode == UI_NONE); }
+    /* scroll of return: home to town, a gate left behind; the town gate takes you back and closes */
+    game_init(&g, 3); to_dungeon(&g); g.n_mon = 0;
+    { int sl = give(&g, O_SCR_RETURN, 0, BUC_UNCURSED, 1);
+      for (int y = 0; y < MAP_H; y++) for (int x = 0; x < MAP_W; x++) if (g.tile[y][x] == T_FLOOR && abs(x - g.px) + abs(y - g.py) > 3) { g.px = x; g.py = y; }
+      int dx = g.px, dy = g.py;
+      key(&g, CMD_READ, 'r'); key(&g, CMD_NONE, 'a' + sl);
+      CHECK(g.dlvl == 0 && g.gate_lvl == 1 && g.tile[TOWN_GATE_Y][TOWN_GATE_X] == T_GATE && g.saved[1].tile[dy][dx] == T_GATE);
+      CHECK(g.px == TOWN_GATE_X - 1 && g.py == TOWN_GATE_Y && g.facing == DIR_E && g.oknown[O_SCR_RETURN]);
+      for (int i = 0; i < g.n_mon; i++) if (!g.mon[i].npc) g.mon[i].alive = 0;
+      key(&g, CMD_FWD, 0);
+      CHECK(g.dlvl == 1 && g.px == dx && g.py == dy && g.tile[dy][dx] == T_FLOOR && g.gate_lvl == 0);
+      CHECK(g.saved[0].tile[TOWN_GATE_Y][TOWN_GATE_X] == T_ROAD);
+      /* reading it on the moor does nothing but use it up */
+      game_init(&g, 3); sl = give(&g, O_SCR_RETURN, 0, BUC_UNCURSED, 1);
+      key(&g, CMD_READ, 'r'); key(&g, CMD_NONE, 'a' + sl);
+      CHECK(g.dlvl == 0 && g.gate_lvl == 0 && g.inv[sl].type < 0); }
+    /* Aldous sells it; Wenna identifies for a fee */
+    game_init(&g, 3); g.gold = 100;
+    { Monster *m = NULL; for (int i = 0; i < g.n_mon; i++) if (g.mon[i].npc == 2) m = &g.mon[i];
+      g.px = m->x - 1; g.py = m->y; g.facing = DIR_E; key(&g, CMD_FWD, 0); CHECK(g.ui_mode == UI_TALK);
+      key(&g, CMD_NONE, '2');                                   /* job: mentions return */
+      const char *w[12]; uint8_t fr[12]; int n = npc_options(&g, w, fr, 12), pick = -1;
+      for (int i = 0; i < n; i++) if (strstr(w[i], "return")) pick = i;
+      CHECK(pick >= 0); key(&g, CMD_NONE, '1' + pick);
+      int have = 0; for (int i = 0; i < INV_MAX; i++) have += g.inv[i].type == O_SCR_RETURN;
+      CHECK(have == 1 && g.gold == 75 && g.oknown[O_SCR_RETURN]);
+      key(&g, CMD_NONE, 27); }
+    { Monster *m = NULL; for (int i = 0; i < g.n_mon; i++) if (g.mon[i].npc == 4) m = &g.mon[i];
+      int sl = give(&g, O_POT_SICKNESS, 0, BUC_UNCURSED, 1);
+      g.px = m->x + 1; g.py = m->y; g.facing = DIR_W; key(&g, CMD_FWD, 0); CHECK(g.ui_mode == UI_TALK);
+      key(&g, CMD_NONE, '2');                                   /* job: mentions found */
+      const char *w[12]; uint8_t fr[12]; int n = npc_options(&g, w, fr, 12), pick = -1;
+      for (int i = 0; i < n; i++) if (strstr(w[i], "what this is")) pick = i;
+      CHECK(pick >= 0); key(&g, CMD_NONE, '1' + pick);
+      CHECK(g.ui_mode == UI_PROMPT && g.id_fee == 15);
+      key(&g, CMD_NONE, 'a' + sl);
+      CHECK(g.ui_mode == UI_TALK && g.gold == 60 && g.oknown[O_POT_SICKNESS] && strstr(g.talk_reply, "sickness"));
+      give(&g, O_POT_BOOZE, 0, BUC_UNCURSED, 1);
+      key(&g, CMD_NONE, '1' + pick); CHECK(g.ui_mode == UI_PROMPT);
+      key(&g, CMD_NONE, 27);   /* Esc at her prompt: back to talking, no charge */
+      CHECK(g.ui_mode == UI_TALK && g.gold == 60 && g.id_fee == 0); }
     game_test_map = 1;
     /* searching finds a hidden door next to you */
     game_init(&g, 1); quiet(&g);

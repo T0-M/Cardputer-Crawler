@@ -29,12 +29,27 @@ Four townsfolk, shown as `@` in their own colour: Marta at the inn, Brother Aldo
 - Everyone can be asked their name and what they do. A word shown in gold in a reply opens a new line in the list. Lines you haven't said yet come first, in gold; lines you've already said follow in plain text; "Farewell." is always last.
 - Two services, which stay at the top of the list once found: buying a ration at the inn (8 gold), and asking Brother Aldous to tend your wounds (10 gold heals you fully and cures food poisoning).
 
+## Going home: the scroll of return (0.5.2)
+
+Coming back to town is part of the loop: to buy food, get healed, and have things identified. Walking back up every level would be tedious, so:
+
+- **Scroll of return** (our own scroll). Read it anywhere in the dungeon and you are taken to Fenwold, beside the shrine. A **gate** opens on the square where you read it.
+- A matching gate stands in the street by the shrine. **Step into it** (or press Enter on it) and you come out on the dungeon gate, and both gates close. Stepping into the dungeon-side gate while it is open also takes you home.
+- Only one gate at a time: reading another scroll closes the old one. Reading it on the moor just uses it up.
+- Brother Aldous sells them for **25 gold** each (bought ones come identified). They also turn up as rare loot: weight 8 among the scrolls, about 1 scroll in 19, with an unidentified label like any other.
+- Gold on the first levels comes in piles of 2 to 7, so a scroll costs a real share of what you find early on.
+
+## Identification for a fee (0.5.2)
+
+Old Wenna "remembers things". Once she mentions what you've **found**, the line "Can you tell me what this is? (15 gold)" opens an item prompt. She names the item fully (type, enchantment, curse state) and takes 15 gold, and the conversation carries on with her answer. Esc at the prompt costs nothing.
+
 ## Enter, in order
 
 1. Pick up what's on your square.
-2. Take the stairs you're standing on.
-3. Talk to the person you're facing.
-4. Open the door you're facing.
+2. Step through the gate you're standing on.
+3. Take the stairs you're standing on.
+4. Talk to the person you're facing.
+5. Open the door you're facing.
 
 ## Rendering
 

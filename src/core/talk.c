@@ -8,7 +8,7 @@
 #include <string.h>
 #include <strings.h>
 
-enum { TA_NONE, TA_BUY_FOOD, TA_DONATE };
+enum { TA_NONE, TA_BUY_FOOD, TA_DONATE, TA_BUY_RETURN, TA_IDENTIFY };
 typedef struct { const char *word, *ask, *reply; int act; } Topic;   /* ask: what you say */
 #define MAX_TOPICS 12
 typedef struct {
@@ -19,6 +19,8 @@ typedef struct {
 
 #define FOOD_PRICE 8
 #define HEAL_PRICE 10
+#define RETURN_PRICE 25
+#define IDENT_PRICE 15
 
 static const Npc NPCS[] = {
     { "Marta", "keeper of the Lantern Inn", CLR_YELLOW,
@@ -36,13 +38,14 @@ static const Npc NPCS[] = {
       "\"You carry the {tithe}-mark. I have seen it twice before. Ask what you will, but ask quickly. The {lamp} is low.\"",
       "\"I have no answer to that.\"",
       { { "name", "What's your name?", "\"Aldous. Brother, once, of a larger house than this.\"", 0 },
-        { "job", "What do you do here?", "\"I keep the shrine and its lamp, and I {heal} those who come back hurt. Few do.\"", 0 },
+        { "job", "What do you do here?", "\"I keep the shrine and its lamp. I {heal} those who come back hurt, and I bless scrolls of {return} for those who mean to come back at all.\"", 0 },
         { "bye", "Farewell.", "\"Go carefully.\"", 0 },
         { "tithe", "Tell me about the Tithe.", "\"Every forty years the Vale sends one soul below. This time it is you. The {cistern} stair is where they go down.\"", 0 },
         { "cistern", "What do you know of the cistern?", "\"Beneath the ruin east of the river. The first steps are dry. Further down, I cannot say.\"", 0 },
         { "lamp", "What lamp?", "\"It has burned since the last Tithe. When it goes out, we will know how you fared.\"", 0 },
         { "heal", "You heal people?", "\"Lay ten gold on the {altar} and I will tend your wounds.\"", 0 },
-        { "altar", "Please tend my wounds. (10 gold)", "", TA_DONATE } } },
+        { "altar", "Please tend my wounds. (10 gold)", "", TA_DONATE },
+        { "return", "I'd like a scroll of return. (25 gold)", "", TA_BUY_RETURN } } },
     { "Hobb", "warden of the gate", CLR_GREY,
       "\"Halt. Ah, it's you. They said you'd be along.\"",
       "\"Not my concern.\"",
@@ -56,10 +59,11 @@ static const Npc NPCS[] = {
       "\"Sit, sit. My eyes aren't what they were, but I know a {tithe} face when I see one.\"",
       "\"Eh? Ask me something I'd know.\"",
       { { "name", "What's your name?", "\"Wenna. Old Wenna, now. I was a girl at the last Tithe.\"", 0 },
-        { "job", "What do you do here?", "\"I'm past jobs. I remember things. That's a job of sorts.\"", 0 },
+        { "job", "What do you do here?", "\"I'm past jobs. I remember things. Bring me what you've {found} down there and I'll tell you what it is. For a coin or two.\"", 0 },
         { "bye", "Farewell.", "\"Come back and tell me what's down there.\"", 0 },
         { "tithe", "Tell me about the Tithe.", "\"Forty years back they sent Corin, the smith's boy. He went down the {cistern} with a lamp and a good sword. We heard him singing on the stair a long while.\"", 0 },
         { "cistern", "What do you know of the cistern?", "\"There are doors below that won't open. Kick them if you must, but {search} the walls first. Not every way is a door.\"", 0 },
+        { "found", "Can you tell me what this is? (15 gold)", "", TA_IDENTIFY },
         { "search", "How do I find hidden ways?", "\"Corin said the old builders hid their passages. Feel along the stone. Patience finds them.\"", 0 } } },
 };
 #define N_NPC ((int)(sizeof NPCS / sizeof NPCS[0]))
@@ -118,6 +122,10 @@ static void say(Game *g, const char *text) {
     }
 }
 
+void talk_resume(Game *g, const char *reply) {
+    g->ui_mode = UI_TALK;
+    say(g, reply);
+}
 void talk_start(Game *g, Monster *m) {
     m->facing = (g->facing + 2) & 3;             /* they turn to face you */
     g->ui_mode = UI_TALK;
@@ -146,6 +154,18 @@ static void act(Game *g, int what) {
         g->gold -= HEAL_PRICE;
         g->hp = g->hpmax; g->sick = 0;
         say(g, "\"Hold still.\" Warmth spreads through your wounds. You feel much better.");
+    } else if (what == TA_BUY_RETURN) {
+        if (g->gold < RETURN_PRICE) { say(g, "\"Twenty-five gold. The ink is dear, and you have less.\""); return; }
+        Obj o = mkobj_type(g, O_SCR_RETURN);
+        o.buc = BUC_UNCURSED; o.bknown = 1; o.quan = 1;
+        if (inv_add(g, &o) < 0) { say(g, "\"You have no room for it. Make some.\""); return; }
+        g->gold -= RETURN_PRICE; g->oknown[O_SCR_RETURN] = 1;
+        say(g, "\"Read it where you stand and you will be here, by the shrine. A gate will wait where you read it, to take you back.\"");
+    } else if (what == TA_IDENTIFY) {
+        if (!unknown_items(g)) { say(g, "\"You've nothing I can't see plain already.\""); return; }
+        if (g->gold < IDENT_PRICE) { say(g, "\"Fifteen gold, dear. Come back when you have it.\""); return; }
+        g->ui_mode = UI_NONE;
+        identify_prompt(g, IDENT_PRICE);
     }
 }
 
