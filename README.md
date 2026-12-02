@@ -33,7 +33,7 @@ Movement uses the CardputerZero's printed arrows (**Fn + F X Z C**, or the arrow
 
 | Key | Action | | Key | Action |
 |---|---|---|---|---|
-| Fn+F / ↑ | forward | | `,` or `g` | pick up |
+| Fn+F / ↑ | forward | | `,` `g` or Enter | pick up |
 | Fn+X / ↓ | back | | `d` | drop |
 | Fn+Z / ← | turn left | | `i` | inventory |
 | Fn+C / → | turn right | | `e` `q` `r` | eat, drink (quaff), read |

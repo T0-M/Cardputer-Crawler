@@ -13,3 +13,4 @@ pickup_scroll|1|FFFFFFFFFFFFFFF\U\U\U]\D,
 eat_corpse_prompt|1|FFFFFFFFFFFFFFF\Ue
 read_prompt|1|FFFFFFFFFFFFFFF\U\U\U]\D,r
 satiated|1|FFFFFFFFFFFFFFF\Uey\U\U\U\U\U
+pickup_enter|1|FFFFFFFFFFFFFFF\U\U\U]\D\n

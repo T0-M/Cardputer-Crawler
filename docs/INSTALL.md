@@ -1,18 +1,21 @@
-# Installing on the CardputerZero (v0.3.1)
+# Installing on the CardputerZero (v0.3.2)
 
 1. Copy the arm64 .deb to the device and install it (it replaces earlier versions):
    ```sh
-   scp cardputer-crawler_0.3.1_arm64.deb pi@<device-ip>:/tmp/
-   ssh pi@<device-ip> "sudo apt install /tmp/cardputer-crawler_0.3.1_arm64.deb"
+   scp cardputer-crawler_0.3.2_arm64.deb pi@<device-ip>:/tmp/
+   ssh pi@<device-ip> "sudo apt install /tmp/cardputer-crawler_0.3.2_arm64.deb"
    ```
 2. A **Crawler** card with a stone-archway icon appears in the launcher within a few seconds. Select it and press Enter.
    If it doesn't show up, run `systemctl --user restart APPLaunch.service` on the device.
 3. Keys: **Fn+F** forward, **Fn+X** back, **Fn+Z / Fn+C** turn, Shift+Fn+Z/C (or `[` `]`) strafe.
-   NetHack keys for the rest: `,` pick up, `d` drop, `i` inventory, `e` eat, `q` drink, `r` read, `w` wield, `W` wear, `T` take off,
+   NetHack keys for the rest: `,` or Enter pick up, `d` drop, `i` inventory, `e` eat, `q` drink, `r` read, `w` wield, `W` wear, `T` take off,
    `<` `>` stairs, `:` look here, `;` look ahead, `.` rest, `F` fight, `o` `c` doors, `\` discoveries, `h` log, `Tab` minimap, `M` map.
    `S` (Shift+s) quits back to the launcher. Holding Esc for about 3 seconds also closes it (that's the launcher's own exit).
 
-## What's new in 0.3.1
+## What's new in 0.3.2
+- Enter picks up items too (same as `,`).
+
+## New in 0.3.1
 - Menus (inventory and item lists) now use a plain dark background instead of the parchment texture, so they are easier to read.
 
 ## New in 0.3.0
