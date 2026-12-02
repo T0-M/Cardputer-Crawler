@@ -197,14 +197,15 @@ static void tombstone(const Game *g, uint8_t fb[SCR_H][SCR_W]) {
     text(fb, 2, 161, "Any key: new game     S: quit", PAL_GOLD);
 }
 
-/* item menus: a parchment sheet over the view, NetHack-style "a - item" lines, 13 per page */
+/* item menus: a plain dark panel over the view (no texture, for legibility on the LCD),
+   NetHack-style "a - item" lines, 13 per page */
 static void draw_menu(const Game *g, uint8_t fb[SCR_H][SCR_W]) {
-    const int x0 = 6, y0 = VIEW_Y + 1, x1 = SCR_W - 7, y1 = VIEW_Y + VIEW_H - 2;
-    for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) fb[y][x] = PARCH[y][x];
-    for (int x = x0; x <= x1; x++) { fb[y0][x] = PAL_MAPINK; fb[y1][x] = PAL_MAPINK; }
-    for (int y = y0; y <= y1; y++) { fb[y][x0] = PAL_MAPINK; fb[y][x1] = PAL_MAPINK; }
-    text(fb, x0 + 5, y0 + 3, g->menu_title, PAL_REDINK);
-    for (int x = x0 + 4; x <= x1 - 4; x += 2) put(fb, x, y0 + 12, PAL_MAPINK);
+    const int x0 = 0, y0 = VIEW_Y, x1 = SCR_W - 1, y1 = VIEW_Y + VIEW_H - 1;
+    rect(fb, x0, y0, x1, y1, PAL_INK);
+    for (int x = x0; x <= x1; x++) { fb[y0][x] = PAL_DIM; fb[y1][x] = PAL_DIM; }
+    for (int y = y0; y <= y1; y++) { fb[y][x0] = PAL_DIM; fb[y][x1] = PAL_DIM; }
+    text(fb, x0 + 5, y0 + 3, g->menu_title, PAL_GOLD);
+    for (int x = x0 + 4; x <= x1 - 4; x += 2) put(fb, x, y0 + 12, PAL_DIM);
     const int per = 13, pages = (g->menu_n + per - 1) / per;
     int first = g->menu_page * per;
     for (int i = first; i < g->menu_n && i < first + per; i++) {
@@ -212,13 +213,13 @@ static void draw_menu(const Game *g, uint8_t fb[SCR_H][SCR_W]) {
         char line[MSG_LEN + 8];
         if (g->menu_key[i]) {
             snprintf(line, sizeof line, "%c - %s", g->menu_key[i], g->menu_line[i]);
-            text(fb, x0 + 7, y, line, PAL_INK);
-        } else text(fb, x0 + 5, y, g->menu_line[i], PAL_BLUEINK);   /* class heading */
+            text(fb, x0 + 7, y, line, PAL_WHITE);
+        } else text(fb, x0 + 5, y, g->menu_line[i], PAL_GOLD);    /* class heading */
     }
     char foot[64];
     if (pages > 1) snprintf(foot, sizeof foot, "(%d of %d)  space: more  Esc: close", g->menu_page + 1, pages);
     else snprintf(foot, sizeof foot, g->menu_kind == MENU_LIST ? "Esc: close" : "letter: choose  Esc: close");
-    text(fb, x1 - 4 - (int)strlen(foot) * 5, y1 - 9, foot, PAL_MAPINK);
+    text(fb, x1 - 4 - (int)strlen(foot) * 5, y1 - 9, foot, PAL_DIM);
 }
 
 void render_frame(const Game *g, uint8_t fb[SCR_H][SCR_W]) {
