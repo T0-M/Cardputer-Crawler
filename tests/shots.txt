@@ -16,3 +16,6 @@ satiated|1|FFFFFFFFFFFFFFF\Uey\U\U\U\U\U
 pickup_enter|1|FFFFFFFFFFFFFFF\U\U\U]\D\n
 gen_start|1|
 gen_walk_minimap|1|\R\U\U\U\U\U\U\U\U\U\t
+fx_slash_kill|8|FFF|--fx 3
+fx_splotch|9|sssss|--fx 1
+fx_splotch_dry|9|ssssssss|--fx 2

@@ -6,6 +6,7 @@
 #include "../src/core/obj.h"
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 static int fails = 0, checks = 0;
 #define CHECK(c) do { checks++; if (!(c)) { fails++; printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
 static Game g, h;
@@ -53,6 +54,17 @@ int main(void) {
     CHECK(g.tile[3][14] == T_DOOR_O);   /* doors can stick */
     game_command(&g, CMD_FWD); CHECK(g.px == 14);
     game_command(&g, CMD_BACK); game_command(&g, CMD_CLOSE); CHECK(g.tile[3][14] == T_DOOR_C);
+    /* Enter: opens the door you face, unless something is underfoot to pick up first */
+    for (int i = 0; i < 20 && g.tile[3][14] != T_DOOR_O; i++) key(&g, CMD_USE, 13);
+    CHECK(g.tile[3][14] == T_DOOR_O);
+    game_command(&g, CMD_CLOSE); CHECK(g.tile[3][14] == T_DOOR_C);
+    drop_on(&g, O_DAGGER, g.px, g.py);
+    { int nf = g.n_floor; key(&g, CMD_USE, 13);
+      CHECK(g.n_floor == nf - 1 && g.tile[3][14] == T_DOOR_C); }   /* picked up, door untouched */
+    { int t = (int)g.turn; key(&g, CMD_USE, 13); CHECK(g.turn > t || g.tile[3][14] == T_DOOR_O); }
+    for (int i = 0; i < 20 && g.tile[3][14] != T_DOOR_O; i++) key(&g, CMD_USE, 13);
+    CHECK(g.tile[3][14] == T_DOOR_O);                              /* next presses open it */
+    { g.facing = DIR_N; key(&g, CMD_USE, 13); CHECK(msgs_contain(&g, "nothing") || msgs_contain(&g, "here")); }
     /* --- formulas --- */
     CHECK(newuexp(1) == 20 && newuexp(2) == 40 && newuexp(9) == 5120 && newuexp(10) == 10000);
     game_init(&g, 1); quiet(&g);
@@ -309,6 +321,18 @@ int main(void) {
     CHECK(g.tile[3][14] == T_FLOOR && (g.flags[3][14] & F_BROKEN));
     key(&g, CMD_CLOSE, 'c'); CHECK(msgs_contain(&g, "no door"));
     g.facing = DIR_N; { int hp0 = g.hp; key(&g, CMD_KICK, 'k'); CHECK(g.hp < hp0 && msgs_contain(&g, "Ouch")); }
+    /* hit animations: flags for the renderer, cleared by the next input */
+    { int hit = 0, hurt = 0;
+      for (int seed = 1; seed < 40 && !(hit && hurt); seed++) {
+          game_init(&g, (uint64_t)seed);
+          for (int i = 0; i < 30 && g.state == STATE_PLAY; i++) {
+              key(&g, CMD_FIGHT, 'F');
+              if (g.fx_hit) { hit = 1; CHECK(abs(g.fx_hx - g.px) + abs(g.fx_hy - g.py) == 1); }
+              if (g.fx_hurt) hurt = 1;
+          }
+      }
+      CHECK(hit && hurt);
+      key(&g, CMD_TURN_L, 0); CHECK(!g.fx_hit && !g.fx_hurt); }
     printf("%d/%d checks passed\n", checks - fails, checks);
     return fails != 0;
 }

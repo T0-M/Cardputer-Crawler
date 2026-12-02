@@ -216,3 +216,16 @@ void view3d_draw(const Game *g, uint8_t fb[SCR_H][SCR_W], int vw) {
         }
     }
 }
+
+int view3d_project(const Game *g, int vw, int mx, int my, float h, float *x0, float *y0, float *w, float *ht) {
+    const float f = vw >= 300 ? 125.0f : 105.0f;
+    const float cx = vw / 2.0f, cy = VIEW_H / 2.0f;
+    float fwx = DIR_DX[g->facing], fwy = DIR_DY[g->facing], rgx = -fwy, rgy = fwx;
+    float camx = g->px + 0.5f - fwx * 0.35f, camy = g->py + 0.5f - fwy * 0.35f;
+    float rx = mx + 0.5f - camx, ry = my + 0.5f - camy;
+    float z = rx * fwx + ry * fwy, xx = rx * rgx + ry * rgy;
+    if (z < 0.3f) return 0;
+    float ph = f * h / z, pw = ph * 5.0f / 8.0f, sxc = cx + f * xx / z, bot = cy + f * 0.5f / z;
+    *x0 = sxc - pw / 2; *y0 = bot - ph; *w = pw; *ht = ph;
+    return 1;
+}

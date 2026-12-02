@@ -8,11 +8,11 @@ mode=${1:-check}
 bin=./bin/crawler-headless
 mkdir -p tests/out tests/golden
 fail=0
-while IFS='|' read -r name seed keys; do
+while IFS='|' read -r name seed keys extra; do
     [ -z "$name" ] && continue
     case "$name" in \#*) continue;; esac
     case "$name" in gen_*) tm="";; *) tm="--testmap";; esac   # gen_* shots use generated levels
-    $bin $tm --seed "$seed" --keys "$keys" --shot "tests/out/$name.ppm"
+    $bin $tm $extra --seed "$seed" --keys "$keys" --shot "tests/out/$name.ppm"
     if [ "$mode" = update ]; then
         cp "tests/out/$name.ppm" "tests/golden/$name.ppm"; echo "updated $name"
     elif cmp -s "tests/out/$name.ppm" "tests/golden/$name.ppm"; then

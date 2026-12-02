@@ -5,6 +5,7 @@
      --shot FILE.ppm  write the frame after --keys to a PPM file and exit
      --bench N        render N frames and print the time per frame, then exit
      --seed N         RNG seed (default 1); seed + keys reproduce a game exactly
+     --fx N           with --shot: draw frame N of the last input's hit animation
      --testmap        play the fixed test levels instead of generated ones (tests use this) */
 #define _POSIX_C_SOURCE 199309L
 #include "core/game.h"
@@ -16,7 +17,9 @@
 #include <string.h>
 #include <time.h>
 
-static uint8_t FB[SCR_H][SCR_W];
+static uint8_t FB[SCR_H][SCR_W], BASE[SCR_H][SCR_W];
+
+#define FX_MS 55   /* per animation frame */
 
 static int write_ppm(const char *path) {
     FILE *f = fopen(path, "wb"); if (!f) { perror(path); return 1; }
@@ -27,6 +30,17 @@ static int write_ppm(const char *path) {
         fputc(c >> 16 & 255, f); fputc(c >> 8 & 255, f); fputc(c & 255, f);
     }
     return fclose(f) != 0;
+}
+
+/* the frame an animation frame is drawn over: a monster you killed stays in view
+   while the slash plays, and falls once it is done */
+#define FX_STEPS 4
+static void fx_base(Game *g, int frame, uint8_t fb[SCR_H][SCR_W]) {
+    Monster *m = g->fx_killed ? &g->mon[g->fx_killed - 1] : NULL;
+    int show = m && !m->alive && g->fx_hit && frame < FX_STEPS && g->state == STATE_PLAY;
+    if (show) m->alive = 1;
+    render_frame(g, fb);
+    if (show) m->alive = 0;
 }
 
 static void feed(Game *g, const char *keys) {
@@ -46,21 +60,26 @@ static void feed(Game *g, const char *keys) {
 }
 
 int main(int argc, char **argv) {
-    int scale = 3, bench = 0; unsigned long long seed = 1; const char *keys = NULL, *shot = NULL;
+    int scale = 3, bench = 0, fx = -1; unsigned long long seed = 1; const char *keys = NULL, *shot = NULL;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--scale") && i + 1 < argc) scale = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--keys") && i + 1 < argc) keys = argv[++i];
         else if (!strcmp(argv[i], "--shot") && i + 1 < argc) shot = argv[++i];
         else if (!strcmp(argv[i], "--bench") && i + 1 < argc) bench = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--seed") && i + 1 < argc) seed = strtoull(argv[++i], NULL, 10);
+        else if (!strcmp(argv[i], "--fx") && i + 1 < argc) fx = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--testmap")) game_test_map = 1;
-        else { fprintf(stderr, "usage: %s [--scale N] [--keys STR] [--shot FILE.ppm] [--bench N] [--seed N] [--testmap]\n", argv[0]); return 2; }
+        else { fprintf(stderr, "usage: %s [--scale N] [--keys STR] [--shot FILE.ppm] [--bench N] [--seed N] [--fx N] [--testmap]\n", argv[0]); return 2; }
     }
     static Game g;
     game_init(&g, seed);
     render_init();
     if (keys) feed(&g, keys);
-    if (shot) { render_frame(&g, FB); return write_ppm(shot); }
+    if (shot) {
+        if (fx >= 0 && fx < render_fx_frames(&g)) fx_base(&g, fx, FB), render_fx(&g, FB, fx);
+        else render_frame(&g, FB);
+        return write_ppm(shot);
+    }
     if (bench > 0) {
         struct timespec a, b; clock_gettime(CLOCK_MONOTONIC, &a);
         for (int i = 0; i < bench; i++) { render_frame(&g, FB); g.facing = (g.facing + (i % 7 == 6)) & 3; }
@@ -76,6 +95,17 @@ int main(int argc, char **argv) {
         int k = plat_getkey();
         if (k == KEY_QUIT) break;          /* signal, or every input gone */
         game_input(&g, keymap_command(k), k < 256 ? k : 0);
+        int nf = render_fx_frames(&g);
+        if (nf) {                          /* hit animations: render once, overlay each frame */
+            struct timespec ts = { 0, FX_MS * 1000000L };
+            for (int i = 0; i < nf; i++) {
+                if (i == 0 || i == FX_STEPS) fx_base(&g, i, BASE);
+                memcpy(FB, BASE, sizeof FB);
+                render_fx(&g, FB, i);
+                plat_present(&FB[0][0], render_palette(), SCR_W, SCR_H);
+                nanosleep(&ts, NULL);
+            }
+        }
     }
     plat_quit();
     return 0;

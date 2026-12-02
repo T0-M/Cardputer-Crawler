@@ -2,4 +2,7 @@
 #define VIEW3D_H
 #include "render.h"
 void view3d_draw(const Game *g, uint8_t fb[SCR_H][SCR_W], int view_w);
+/* where a billboard of height h (in squares) on square (mx,my) lands on screen;
+   returns 0 if it is behind the camera */
+int view3d_project(const Game *g, int view_w, int mx, int my, float h, float *x0, float *y0, float *w, float *ht);
 #endif

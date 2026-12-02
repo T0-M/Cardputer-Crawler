@@ -33,7 +33,7 @@ Movement uses the CardputerZero's printed arrows (**Fn + F X Z C**, or the arrow
 
 | Key | Action | | Key | Action |
 |---|---|---|---|---|
-| Fn+F / ↑ | forward | | `,` `g` or Enter | pick up |
+| Fn+F / ↑ | forward | | `,` `g` | pick up |
 | Fn+X / ↓ | back | | `d` | drop |
 | Fn+Z / ← | turn left | | `i` | inventory |
 | Fn+C / → | turn right | | `e` `q` `r` | eat, drink (quaff), read |
@@ -44,8 +44,11 @@ Movement uses the CardputerZero's printed arrows (**Fn + F X Z C**, or the arrow
 | `o` / `c` | open / close the door ahead | | `h` | message history |
 | `Tab` | toggle minimap | | `M` | full map |
 | `S` | quit | | Esc | cancel a prompt or menu |
+| Enter | pick up; if nothing is here, open the door ahead | | | |
 
 Item prompts take the item's letter. `?` lists the items that fit and `*` lists everything. Stepping forward into a monster attacks it. You can only attack what you face: strafing or backing into a monster costs nothing and tells you to turn.
+
+Hits are animated: a blood slash on a monster you hit (a monster you kill stays in view until the slash finishes), and a blood splotch over the view when you are hit. See `src/render/fx.c`.
 
 ## Milestone 4: dungeon generation
 

@@ -395,6 +395,7 @@ static int rnl20(void) { return rn2(20); }   /* rnl() with Luck 0 */
 static void kill_mon(Game *g, Monster *m) {
     const Species *s = &SPECIES[m->sp];
     m->alive = 0;
+    g->fx_killed = (int)(m - g->mon) + 1;
     pline(g, "You kill the %s!", s->name);
     corpse_drop(g, m->sp, m->x, m->y);
     hero_gain_xp(g, species_xp(m->sp));
@@ -407,6 +408,7 @@ static void hero_attack(Game *g, Monster *m) {
         int dmg = wep_damage(g) + dbon(g);
         if (dmg < 1) dmg = 1;
         m->hp -= dmg;
+        g->fx_hit = 1; g->fx_hx = m->x; g->fx_hy = m->y;
         if (m->hp <= 0) kill_mon(g, m);
         else pline(g, "You hit the %s!", s->name);
     } else pline(g, "You miss the %s.", s->name);
@@ -467,6 +469,7 @@ static int kick(Game *g) {
         if (hero_to_hit(g, m) > rnd(20)) {
             int dmg = rnd(avg / 5 > 0 ? avg / 5 : 1);
             m->hp -= dmg;
+            g->fx_hit = 1; g->fx_hx = m->x; g->fx_hy = m->y;
             pline(g, "You kick the %s.", SPECIES[m->sp].name);
             if (m->hp <= 0) kill_mon(g, m);
         } else pline(g, "Your clumsy kick misses the %s.", SPECIES[m->sp].name);
@@ -570,6 +573,7 @@ static void mon_attack1(Game *g, Monster *m, int n, int d, int i) {
         int dmg = dice(n, d);
         if (g->ac < 0) { dmg -= rnd(-g->ac); if (dmg < 1) dmg = 1; }
         g->hp -= dmg;
+        g->fx_hurt++;
         pline(g, behind ? "The %s %s you from behind!" : "The %s %s!", s->name, s->hitverb);
         if (g->hp <= 0 && g->state == STATE_PLAY) {
             char k[48]; snprintf(k, sizeof k, "killed by a %s", s->name);
@@ -721,6 +725,7 @@ static void after_action(Game *g) {
 void game_command(Game *g, int cmd) { game_input(g, cmd, 0); }
 
 void game_input(Game *g, int cmd, int ch) {
+    g->fx_hit = 0; g->fx_hurt = 0; g->fx_killed = 0;   /* effects belong to one input */
     /* a key while --More-- is showing just pages the messages */
     if (g->msg_cur < g->n_msgs && msg_page_end(g) < g->n_msgs) {
         g->msg_cur = msg_page_end(g);
@@ -765,6 +770,12 @@ void game_input(Game *g, int cmd, int ch) {
     case CMD_WAIT:     took = 1; break;
     case CMD_SEARCH:   took = search(g); break;
     case CMD_KICK:     took = kick(g); break;
+    case CMD_USE:      /* items under you come first; the door will still be there */
+        if (floor_count(g, g->px, g->py) == 0 &&
+            game_tile(g, g->px + DIR_DX[g->facing], g->py + DIR_DY[g->facing]) == T_DOOR_C)
+            took = door_ahead(g, 1);
+        else items_command(g, CMD_PICKUP);
+        break;
     case CMD_LOOK:     look(g); break;
     case CMD_MINIMAP:  g->show_minimap = !g->show_minimap; break;
     case CMD_FULLMAP:  g->show_fullmap = 1; break;

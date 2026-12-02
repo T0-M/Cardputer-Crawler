@@ -39,7 +39,8 @@ enum { CMD_NONE, CMD_FWD, CMD_BACK, CMD_STRAFE_L, CMD_STRAFE_R, CMD_TURN_L, CMD_
        CMD_OPEN, CMD_CLOSE, CMD_WAIT, CMD_LOOK, CMD_FIGHT, CMD_MINIMAP, CMD_FULLMAP,
        CMD_HISTORY, CMD_QUIT, CMD_ANYKEY,
        CMD_INV, CMD_PICKUP, CMD_DROP, CMD_EAT, CMD_QUAFF, CMD_READ, CMD_WIELD, CMD_WEAR,
-       CMD_TAKEOFF, CMD_LOOKHERE, CMD_DISCO, CMD_UP, CMD_DOWN, CMD_KICK, CMD_SEARCH };
+       CMD_TAKEOFF, CMD_LOOKHERE, CMD_DISCO, CMD_UP, CMD_DOWN, CMD_KICK, CMD_SEARCH,
+       CMD_USE /* Enter: pick up if anything is here, else open the door ahead */ };
 /* per-square flags beside the visible tile */
 enum { F_LOCKED = 1, F_SDOOR = 2, F_SCORR = 4, F_NODOOR = 8, F_ROOM = 16, F_BROKEN = 32 };
 
@@ -93,6 +94,10 @@ typedef struct {
     char hist[HIST_LEN][MSG_LEN]; int n_hist;
     int show_minimap, show_fullmap, show_history, quit;
     char alert_l, alert_r, alert_b;
+    /* hit effects from the last input, for the renderer to animate:
+       fx_hit = 1 if you hit a monster (on square fx_hx,fx_hy); fx_hurt = times you were hit */
+    int fx_hit, fx_hx, fx_hy, fx_hurt;
+    int fx_killed;   /* mon[] index + 1 of a monster that hit killed: it stays in view during the slash */
 } Game;
 
 /* game_test_map = 1 before game_init: the fixed test levels instead of generated ones */

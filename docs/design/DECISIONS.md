@@ -35,3 +35,5 @@ Log of design decisions: date, decision, reason. Newest at the bottom.
 | 2026-12-02 | **Enter also picks up** items | admin asked, to avoid pressing a modifier. No clash: --More-- and menus take Enter first |
 | 2026-12-02 | Milestone 4: **NetHack-style room-and-corridor generation** on a 48×20 map, 10 levels, with a connectivity check NetHack doesn't have | Fits the full-map screen; rebuild guarantees the stairs are reachable |
 | 2026-12-02 | Monsters that haven't seen you **wander**; once they do, they track you | Stops new arrivals from beelining across the level |
+| 2026-12-02 | **Hit animations**: blood slash on a monster you hit, blood splotch over the view when hit; 4 frames of 55 ms each, drawn over one rendered frame | admin asked. Overlays keep it cheap on the CM0; a killed monster stays visible during its slash |
+| 2026-12-02 | **Enter is a context key**: pick up if anything is on your square, otherwise open the closed door you face | admin asked. Items first because the door will still be there; a second Enter opens it. No prompt, so it stays one key |
