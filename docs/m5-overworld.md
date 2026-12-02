@@ -57,7 +57,7 @@ Old Wenna "remembers things". Once she mentions what you've **found**, the line 
 - Above the horizon on outdoor squares: sky shading, clouds, a far mountain range with snow on the higher tops, nearer hills, and the sun to the south-east. All of it is procedural, from the view angle, so it turns with you.
 - Ground: grass with blade noise, brush, a dirt road with stones, cart ruts and ragged grass edges, a rippling river with glints, and plank floors indoors.
 - Walls: grey stone for the town and ruin walls, plaster and dark timber with knee braces and windows for houses, and plank doors in timber frames.
-- Trees are drawn as billboards (a trunk and a noisy round crown), sorted far to near and depth-tested like the letters. They are inked with the same outline pass.
+- Trees are drawn as billboards in three kinds (0.6.2): round-crowned broadleaf, pine (four drooping tiers on a short trunk, taller) and birch (a pale marked trunk under a small light crown). The kind comes from a fixed hash of the square, in stands of about 4×3 squares where pines lead or are rare, so the same tree is always the same. They are sorted far to near and depth-tested like the letters. They are inked with the same outline pass.
 - New material ramps: sky, grass, dirt, water, leaf, plaster, mountain. The dungeon palettes are unchanged.
 - Cost: the skyline is worked out once per screen column. Outdoors takes about 1.3 times as long as a dungeon frame (6 ms on a desktop CPU; under QEMU arm64, 81 ms against 63 ms).
 
