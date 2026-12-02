@@ -31,3 +31,7 @@ Log of design decisions: date, decision, reason. Newest at the bottom.
 | 2026-12-01 | **Keymap revised after the hardware test:** move with the CardputerZero's printed arrows (Fn + F X Z C, Shift for strafe), NetHack keys for everything else (`,` pick up, `.` rest, `;` farlook, `<` `>` stairs) | admin: "we can use the cardputer directional keys for moving fN F, X, Z, C and keep nethack style for pickup etc". Replaces the `; . , / l '` cluster |
 | 2026-12-01 | Milestone 3 items follow NetHack's rules (`docs/m3-items.md`). Potion appearances and scroll labels are our own words | Clean-room approach B |
 | 2026-12-01 | A small hand-made second level ships with Milestone 3 so the stairs work before dungeon generation | admin couldn't use `<` / `>` on the device |
+| 2026-12-02 | Item menus use a **plain dark background** (no parchment texture) | admin: "The inventory is hard to read, remove the textured background" |
+| 2026-12-02 | **Enter also picks up** items | admin asked, to avoid pressing a modifier. No clash: --More-- and menus take Enter first |
+| 2026-12-02 | Milestone 4: **NetHack-style room-and-corridor generation** on a 48×20 map, 10 levels, with a connectivity check NetHack doesn't have | Fits the full-map screen; rebuild guarantees the stairs are reachable |
+| 2026-12-02 | Monsters that haven't seen you **wander**; once they do, they track you | Stops new arrivals from beelining across the level |

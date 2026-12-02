@@ -4,7 +4,8 @@
                       Escapes: \t Tab, \e Esc, \n Enter, \U \D \L \R arrows, \\ backslash
      --shot FILE.ppm  write the frame after --keys to a PPM file and exit
      --bench N        render N frames and print the time per frame, then exit
-     --seed N         RNG seed (default 1); seed + keys reproduce a game exactly */
+     --seed N         RNG seed (default 1); seed + keys reproduce a game exactly
+     --testmap        play the fixed test levels instead of generated ones (tests use this) */
 #define _POSIX_C_SOURCE 199309L
 #include "core/game.h"
 #include "render/render.h"
@@ -52,7 +53,8 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--shot") && i + 1 < argc) shot = argv[++i];
         else if (!strcmp(argv[i], "--bench") && i + 1 < argc) bench = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--seed") && i + 1 < argc) seed = strtoull(argv[++i], NULL, 10);
-        else { fprintf(stderr, "usage: %s [--scale N] [--keys STR] [--shot FILE.ppm] [--bench N] [--seed N]\n", argv[0]); return 2; }
+        else if (!strcmp(argv[i], "--testmap")) game_test_map = 1;
+        else { fprintf(stderr, "usage: %s [--scale N] [--keys STR] [--shot FILE.ppm] [--bench N] [--seed N] [--testmap]\n", argv[0]); return 2; }
     }
     static Game g;
     game_init(&g, seed);

@@ -1,4 +1,4 @@
-# name|seed|keys   (\U \D fwd/back  \L \R turn  [ ] strafe  , pick up  i inv  e q r eat/quaff/read  F fight  s wait  h log  \t minimap  M map)
+# name|seed|keys   (gen_* use generated levels, the rest --testmap;  \U \D fwd/back  \L \R turn  [ ] strafe  , pick up  i inv  e q r eat/quaff/read  F fight  s wait  h log  \t minimap  M map)
 start|1|
 corridor_step|1|\U
 fight|1|FFFF
@@ -14,3 +14,5 @@ eat_corpse_prompt|1|FFFFFFFFFFFFFFF\Ue
 read_prompt|1|FFFFFFFFFFFFFFF\U\U\U]\D,r
 satiated|1|FFFFFFFFFFFFFFF\Uey\U\U\U\U\U
 pickup_enter|1|FFFFFFFFFFFFFFF\U\U\U]\D\n
+gen_start|1|
+gen_walk_minimap|1|\R\U\U\U\U\U\U\U\U\U\t

@@ -4,12 +4,12 @@
 #include <stdint.h>
 #include "obj.h"
 
-#define MAP_W 32
+#define MAP_W 48
 #define MAP_H 20
 #define MAX_MON 32
 #define MAX_ITEM 64
 #define INV_MAX 26
-#define MAX_LEV 2
+#define MAX_LEV 10
 #define MENU_MAX 40
 #define MSG_LEN 64
 #define MAX_MSGS 12
@@ -30,7 +30,7 @@ enum { CLR_BROWN, CLR_RED, CLR_BLUE, CLR_GREEN, CLR_GREY, CLR_YELLOW, CLR_MAGENT
 
 typedef struct {
     int sp, x, y, hp, hpmax, movement, facing;
-    uint8_t asleep, flee, alive;
+    uint8_t asleep, flee, alive, track;   /* track: has seen the hero and is hunting */
 } Monster;
 /* something drawable on a square: used by the renderer and the maps */
 typedef struct { char glyph; uint8_t colour, is_monster; int x, y; } Thing;
@@ -39,7 +39,9 @@ enum { CMD_NONE, CMD_FWD, CMD_BACK, CMD_STRAFE_L, CMD_STRAFE_R, CMD_TURN_L, CMD_
        CMD_OPEN, CMD_CLOSE, CMD_WAIT, CMD_LOOK, CMD_FIGHT, CMD_MINIMAP, CMD_FULLMAP,
        CMD_HISTORY, CMD_QUIT, CMD_ANYKEY,
        CMD_INV, CMD_PICKUP, CMD_DROP, CMD_EAT, CMD_QUAFF, CMD_READ, CMD_WIELD, CMD_WEAR,
-       CMD_TAKEOFF, CMD_LOOKHERE, CMD_DISCO, CMD_UP, CMD_DOWN };
+       CMD_TAKEOFF, CMD_LOOKHERE, CMD_DISCO, CMD_UP, CMD_DOWN, CMD_KICK, CMD_SEARCH };
+/* per-square flags beside the visible tile */
+enum { F_LOCKED = 1, F_SDOOR = 2, F_SCORR = 4, F_NODOOR = 8, F_ROOM = 16, F_BROKEN = 32 };
 
 enum { STATE_PLAY, STATE_DEAD };
 enum { UHS_SATIATED, UHS_NOT_HUNGRY, UHS_HUNGRY, UHS_WEAK, UHS_FAINTING };
@@ -53,7 +55,7 @@ enum { ACT_NONE, ACT_EAT, ACT_QUAFF, ACT_READ, ACT_WIELD, ACT_WEAR, ACT_TAKEOFF,
 
 typedef struct {
     char tile[MAP_H][MAP_W];
-    uint8_t lit[MAP_H][MAP_W], seen[MAP_H][MAP_W];
+    uint8_t lit[MAP_H][MAP_W], seen[MAP_H][MAP_W], flags[MAP_H][MAP_W];
     Monster mon[MAX_MON]; int n_mon;
     Obj floor[MAX_ITEM]; int n_floor;
     int made;
@@ -63,6 +65,7 @@ typedef struct {
     char tile[MAP_H][MAP_W];
     uint8_t lit[MAP_H][MAP_W];
     uint8_t seen[MAP_H][MAP_W];
+    uint8_t flags[MAP_H][MAP_W];
     Monster mon[MAX_MON]; int n_mon;
     Obj floor[MAX_ITEM]; int n_floor;
     LevelSave saved[MAX_LEV + 1];    /* levels you are not on, by dlvl */
@@ -92,6 +95,8 @@ typedef struct {
     char alert_l, alert_r, alert_b;
 } Game;
 
+/* game_test_map = 1 before game_init: the fixed test levels instead of generated ones */
+extern int game_test_map;
 void game_init(Game *g, uint64_t seed);
 void game_command(Game *g, int cmd);
 /* cmd from the keymap plus the raw character, which prompts and menus use (27 Esc, 13 Enter) */

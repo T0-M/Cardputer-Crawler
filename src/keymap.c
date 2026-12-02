@@ -12,7 +12,9 @@ int keymap_command(int key) {
     case KEY_S_LEFT:  case '[': return CMD_STRAFE_L;
     case KEY_S_RIGHT: case ']': return CMD_STRAFE_R;
     case ',': case 'g': case KEY_ENTER: return CMD_PICKUP;   /* Enter: no Sym/Fn needed */
-    case '.': case 's': return CMD_WAIT;       /* rest / search */
+    case '.': return CMD_WAIT;                 /* rest */
+    case 's': return CMD_SEARCH;
+    case 'k': return CMD_KICK;
     case ';': case 'L': return CMD_LOOK;        /* farlook, on the square ahead */
     case ':': return CMD_LOOKHERE;
     case '<': return CMD_UP;

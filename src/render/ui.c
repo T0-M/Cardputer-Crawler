@@ -246,7 +246,7 @@ void render_frame(const Game *g, uint8_t fb[SCR_H][SCR_W]) {
         snprintf(buf, sizeof buf, "Dlvl %d", g->dlvl);
         text(fb, 6, 3, buf, PAL_MAPINK);
         text(fb, SCR_W - 12, 3, "N", PAL_REDINK);
-        draw_map(g, fb, 16, 14, 9, 7, 0, 0, MAP_W, MAP_H, 0, 0, SCR_W, 160);
+        draw_map(g, fb, (SCR_W - MAP_W * (288 / MAP_W)) / 2, 14, 288 / MAP_W, 7, 0, 0, MAP_W, MAP_H, 0, 0, SCR_W, 160);
         rect(fb, 0, 160, SCR_W - 1, SCR_H - 1, PAL_INK);
         text(fb, 2, 161, "Any key: close map", PAL_TXT);
         return;

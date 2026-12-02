@@ -25,4 +25,7 @@ int  wep_damage(const Game *g);       /* rolls */
 int  wep_hitbon(const Game *g);
 void corpse_drop(Game *g, int sp, int x, int y);
 void rot_corpses(Game *g);
+void spawn_monster(Game *g, int x, int y, int asleep);
+void mklev(Game *g, int dlvl);
+int  clear_line(const Game *g, int x0, int y0, int x1, int y1);
 #endif

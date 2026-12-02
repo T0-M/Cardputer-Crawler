@@ -1,4 +1,4 @@
-# Cardputer crawler: Milestone 3 (items)
+# Cardputer crawler: Milestone 4 (dungeon generation)
 
 A first-person, turn-based dungeon view for the M5Stack CardputerZero (320×170), drawn by a textured grid raycaster in the hand-drawn style approved in Milestone 0. Monsters and items are NetHack-style letters for now.
 
@@ -47,7 +47,20 @@ Movement uses the CardputerZero's printed arrows (**Fn + F X Z C**, or the arrow
 
 Item prompts take the item's letter. `?` lists the items that fit and `*` lists everything. Stepping forward into a monster attacks it. You can only attack what you face: strafing or backing into a monster costs nothing and tells you to turn.
 
-## Milestone 3: items
+## Milestone 4: dungeon generation
+
+The design note is `docs/m4-dungeon.md`: how NetHack 3.6.7 builds a level, in our own words, plus our changes.
+
+- [x] Random room-and-corridor levels on a 48×20 map, built the NetHack way: rooms sorted left to right, joined in four passes, corridors dug door to door, extra corridors that can dead-end
+- [x] Doors: empty doorways, open, closed, locked and hidden, with NetHack's odds. Doors can stick; `k` kicks them in; `s` searches for hidden doors and passages
+- [x] Lit and dark rooms (darker deeper), dark corridors
+- [x] 10 levels, each kept exactly as you left it; up and down stairs in different rooms, always connected
+- [x] 23 monster kinds chosen by depth and your level, packs (jackals, ants, orcs, spiders), multi-attack monsters (rothe, soldier ant)
+- [x] New monsters arrive over time (1 in 70 turns) out of sight and wander until they spot you
+- [x] Objects and gold placed room by room
+- [x] The fixed test levels stay behind `--testmap` for the tests; 102 unit tests, 17 golden screenshots
+
+## Milestone 3: items (done)
 
 The design note is `docs/m3-items.md`: NetHack 3.6.7's object, inventory, hunger and identification rules in our own words, with file and function, plus our changes.
 
@@ -59,7 +72,7 @@ The design note is `docs/m3-items.md`: NetHack 3.6.7's object, inventory, hunger
 - [x] Potions and scrolls get shuffled appearances each game (our own colour words and invented labels). Types become known when the effect is obvious. Scroll of identify; discoveries list (`\`)
 - [x] A small second level so `<` and `>` work (real dungeon generation is Milestone 4)
 - [x] Keyboard: Fn+F/X/Z/C move on the device, NetHack letters for everything else
-- [x] 81 unit tests and 14 golden screenshots
+- [x] 81 unit tests and 14 golden screenshots at the time
 
 ## Milestone 2: turn engine and combat (done)
 

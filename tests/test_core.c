@@ -36,6 +36,7 @@ static int msgs_contain(const Game *x, const char *s) {
     return 0;
 }
 int main(void) {
+    game_test_map = 1;
     /* --- movement --- */
     game_init(&g, 1); quiet(&g);
     CHECK(g.px == 15 && g.py == 17 && g.facing == DIR_N && g.turn == 0);
@@ -48,7 +49,8 @@ int main(void) {
     /* --- doors --- */
     game_init(&g, 1); quiet(&g); g.px = 15; g.py = 3; g.facing = DIR_W;
     game_command(&g, CMD_FWD); CHECK(g.px == 15 && msgs_contain(&g, "closed"));
-    game_command(&g, CMD_OPEN); CHECK(g.tile[3][14] == T_DOOR_O);
+    for (int i = 0; i < 20 && g.tile[3][14] != T_DOOR_O; i++) game_command(&g, CMD_OPEN);
+    CHECK(g.tile[3][14] == T_DOOR_O);   /* doors can stick */
     game_command(&g, CMD_FWD); CHECK(g.px == 14);
     game_command(&g, CMD_BACK); game_command(&g, CMD_CLOSE); CHECK(g.tile[3][14] == T_DOOR_C);
     /* --- formulas --- */
@@ -239,6 +241,74 @@ int main(void) {
     /* Esc cancels a prompt without using time */
     game_init(&g, 1); quiet(&g);
     key(&g, CMD_EAT, 'e'); key(&g, CMD_NONE, 27); CHECK(g.ui_mode == UI_NONE && g.turn == 0);
+
+    /* ===== Milestone 4: dungeon generation ===== */
+    game_test_map = 0;
+    { int ok_stairs = 0, ok_conn = 0, n = 60, monsters = 0, objects = 0, secrets = 0, locked = 0, border_bad = 0, mon_bad = 0;
+      for (int sd = 1; sd <= n; sd++) {
+        game_init(&g, (uint64_t)sd);
+        int up = 0, down = 0, dx = -1, dy = -1;
+        for (int y = 0; y < MAP_H; y++) for (int x = 0; x < MAP_W; x++) {
+            up += g.tile[y][x] == T_UP; down += g.tile[y][x] == T_DOWN;
+            if (g.tile[y][x] == T_DOWN) { dx = x; dy = y; }
+            secrets += (g.flags[y][x] & (F_SDOOR | F_SCORR)) != 0;
+            locked += (g.flags[y][x] & F_LOCKED) != 0;
+            if ((x == 0 || y == 0 || x == MAP_W - 1 || y == MAP_H - 1) && g.tile[y][x] != T_WALL) border_bad++;
+        }
+        ok_stairs += up == 1 && down == 1 && g.tile[g.py][g.px] == T_UP;
+        /* walkable from the up stairs to the down stairs if hidden things count as open */
+        static uint8_t vis[MAP_H][MAP_W]; static int q[MAP_W * MAP_H]; memset(vis, 0, sizeof vis);
+        int h = 0, tq = 0; q[tq++] = g.py * MAP_W + g.px; vis[g.py][g.px] = 1; int found = 0;
+        while (h < tq) { int x = q[h] % MAP_W, y = q[h++] / MAP_W; if (x == dx && y == dy) found = 1;
+          for (int d = 0; d < 4; d++) { int nx = x + DIR_DX[d], ny = y + DIR_DY[d];
+            if (nx < 0 || ny < 0 || nx >= MAP_W || ny >= MAP_H || vis[ny][nx]) continue;
+            if (g.tile[ny][nx] == T_WALL && !(g.flags[ny][nx] & (F_SDOOR | F_SCORR))) continue;
+            vis[ny][nx] = 1; q[tq++] = ny * MAP_W + nx; } }
+        ok_conn += found;
+        for (int i = 0; i < g.n_mon; i++) if (g.mon[i].alive) { monsters++; mon_bad += SPECIES[g.mon[i].sp].lvl > (1 + 1) / 2; }
+        objects += g.n_floor;
+      }
+      CHECK(ok_stairs == n && ok_conn == n && border_bad == 0 && mon_bad == 0);
+      CHECK(monsters > n / 2 && objects > n && secrets > 0 && locked > 0); }
+    /* the same seed builds the same level */
+    game_init(&g, 42); game_init(&h, 42); CHECK(!memcmp(g.tile, h.tile, sizeof g.tile));
+    /* deeper levels: going down keeps each level, and monsters get tougher */
+    game_init(&g, 5);
+    { int maxlvl = 0;
+      for (int lv = 2; lv <= MAX_LEV; lv++) {
+        for (int y = 0; y < MAP_H; y++) for (int x = 0; x < MAP_W; x++) if (g.tile[y][x] == T_DOWN) { g.px = x; g.py = y; }
+        g.n_mon = 0; key(&g, CMD_DOWN, '>');
+        CHECK(g.dlvl == lv && g.tile[g.py][g.px] == T_UP);
+        g.xl = lv;   /* pretend we kept up */
+        for (int i = 0; i < g.n_mon; i++) if (g.mon[i].alive && SPECIES[g.mon[i].sp].lvl > maxlvl) maxlvl = SPECIES[g.mon[i].sp].lvl;
+      }
+      CHECK(maxlvl >= 2);
+      for (int y = 0; y < MAP_H; y++) for (int x = 0; x < MAP_W; x++) if (g.tile[y][x] == T_DOWN) { g.px = x; g.py = y; }
+      key(&g, CMD_DOWN, '>'); CHECK(g.dlvl == MAX_LEV && msgs_contain(&g, "Rubble"));
+      char before[MAP_H][MAP_W]; g.n_mon = 0;
+      for (int y = 0; y < MAP_H; y++) for (int x = 0; x < MAP_W; x++) if (g.tile[y][x] == T_UP) { g.px = x; g.py = y; }
+      key(&g, CMD_UP, '<'); memcpy(before, g.tile, sizeof before); g.n_mon = 0;
+      for (int y = 0; y < MAP_H; y++) for (int x = 0; x < MAP_W; x++) if (g.tile[y][x] == T_DOWN) { g.px = x; g.py = y; }
+      key(&g, CMD_DOWN, '>'); g.n_mon = 0;
+      for (int y = 0; y < MAP_H; y++) for (int x = 0; x < MAP_W; x++) if (g.tile[y][x] == T_UP) { g.px = x; g.py = y; }
+      key(&g, CMD_UP, '<'); CHECK(!memcmp(before, g.tile, sizeof before)); }
+    /* new monsters turn up over time (about 1 in 70 turns) */
+    game_init(&g, 9); g.n_mon = 0; g.hp = 999; g.hpmax = 999;
+    for (int i = 0; i < 400 && g.state == STATE_PLAY; i++) { key(&g, CMD_WAIT, '.'); g.uhunger = 900; g.hp = 999; }
+    { int alive = 0; for (int i = 0; i < g.n_mon; i++) alive += g.mon[i].alive; CHECK(g.n_mon >= 2); (void)alive; }
+    game_test_map = 1;
+    /* searching finds a hidden door next to you */
+    game_init(&g, 1); quiet(&g);
+    g.flags[17][16] = F_SDOOR; g.tile[17][16] = T_WALL;
+    for (int i = 0; i < 60 && g.tile[17][16] == T_WALL; i++) key(&g, CMD_SEARCH, 's');
+    CHECK(g.tile[17][16] == T_DOOR_C && msgs_contain(&g, "hidden door"));
+    /* locked doors: won't open, kicking breaks them eventually; kicking a wall hurts */
+    game_init(&g, 1); quiet(&g); g.px = 15; g.py = 3; g.facing = DIR_W; g.flags[3][14] = F_LOCKED;
+    key(&g, CMD_OPEN, 'o'); CHECK(g.tile[3][14] == T_DOOR_C && msgs_contain(&g, "locked"));
+    for (int i = 0; i < 40 && g.tile[3][14] == T_DOOR_C; i++) key(&g, CMD_KICK, 'k');
+    CHECK(g.tile[3][14] == T_FLOOR && (g.flags[3][14] & F_BROKEN));
+    key(&g, CMD_CLOSE, 'c'); CHECK(msgs_contain(&g, "no door"));
+    g.facing = DIR_N; { int hp0 = g.hp; key(&g, CMD_KICK, 'k'); CHECK(g.hp < hp0 && msgs_contain(&g, "Ouch")); }
     printf("%d/%d checks passed\n", checks - fails, checks);
     return fails != 0;
 }
