@@ -45,7 +45,7 @@ typedef struct {
     uint8_t npc;                          /* townsfolk: NPC table index + 1, never hostile */
 } Monster;
 /* something drawable on a square: used by the renderer and the maps */
-typedef struct { char glyph; uint8_t colour, is_monster; int x, y; } Thing;
+typedef struct { char glyph; uint8_t colour, is_monster; int x, y; int sp, npc, facing; } Thing;   /* sp -1 for items */
 
 enum { CMD_NONE, CMD_FWD, CMD_BACK, CMD_STRAFE_L, CMD_STRAFE_R, CMD_TURN_L, CMD_TURN_R,
        CMD_OPEN, CMD_CLOSE, CMD_WAIT, CMD_LOOK, CMD_FIGHT, CMD_MINIMAP, CMD_FULLMAP,

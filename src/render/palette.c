@@ -1,4 +1,5 @@
 #include "palette.h"
+#include "tiles.h"
 #define RGB(r,g,b) (((uint32_t)(r) << 16) | ((uint32_t)(g) << 8) | (uint32_t)(b))
 static const uint32_t INK = RGB(12, 8, 10);
 static const uint32_t RAMPS[M_COUNT][4] = {
@@ -33,6 +34,12 @@ void palette_build(uint32_t pal[256]) {
     pal[PAL_PARCH0 + 0] = RGB(110,86,60);  pal[PAL_PARCH0 + 1] = RGB(150,120,84);
     pal[PAL_PARCH0 + 2] = RGB(186,156,112); pal[PAL_PARCH0 + 3] = RGB(214,190,146);
     pal[PAL_PARCH0 + 4] = RGB(232,214,176);
+    static const int TILE_LEVEL[3] = { 256, 184, 123 };   /* full, about 72% and 48% */
+    for (int lv = 0; lv < 3; lv++) for (int i = 0; i < TILE_NCOL; i++) {
+        uint32_t c = TILE_RGB[i], o = 0;
+        for (int sh = 0; sh < 24; sh += 8) o |= (((c >> sh & 255) * TILE_LEVEL[lv]) >> 8) << sh;
+        pal[TILE_BASE + lv * 32 + i] = o;
+    }
     for (int m = 0; m < M_COUNT; m++) {
         pal[RAMP_BASE + m * 5] = INK;
         for (int s = 0; s < 4; s++) pal[RAMP_BASE + m * 5 + 1 + s] = RAMPS[m][s];

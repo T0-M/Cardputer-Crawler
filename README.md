@@ -1,6 +1,6 @@
 # Cardputer crawler: Milestone 4 (dungeon generation)
 
-A first-person, turn-based dungeon view for the M5Stack CardputerZero (320×170), drawn by a textured grid raycaster in the hand-drawn style approved in Milestone 0. Monsters and items are NetHack-style letters for now.
+A first-person, turn-based dungeon view for the M5Stack CardputerZero (320×170), drawn by a textured grid raycaster in the hand-drawn style approved in Milestone 0. Monsters and townsfolk are 16x16 tiles (or NetHack-style letters, press `O`); items are letters.
 
 Working title is still open. Licence approach: clean-room (no NetHack code or text); the project licence is not chosen yet.
 
@@ -44,6 +44,7 @@ Movement uses the CardputerZero's printed arrows (**Fn + F X Z C**, or the arrow
 | `o` / `c` | open / close the door ahead | | `h` | message history |
 | `Tab` | toggle minimap | | `M` | full map |
 | `S` | quit | | Esc | cancel a prompt or menu |
+| `O` | creatures as tiles / letters (remembered) | | | |
 | Enter | pick up if anything is here, else step through a gate or take the stairs, else talk to who you face, else open the door ahead | | | |
 
 Item prompts take the item's letter. `?` lists the items that fit and `*` lists everything. Stepping forward into a monster attacks it. You can only attack what you face: strafing or backing into a monster costs nothing and tells you to turn.
@@ -51,6 +52,16 @@ Item prompts take the item's letter. `?` lists the items that fit and `*` lists 
 Hits are animated: a blood slash on a monster you hit (a monster you kill stays in view until the slash finishes), and a blood splotch over the view when you are hit. See `src/render/fx.c`.
 
 Each level has one of four looks (sandstone, granite, mossy stone, brick): a palette swap for stone, floor and ceiling plus small changes to brick size, floor slabs, beams and moss. Level 1 is always sandstone. See `palette_theme()` and `view3d_theme()`.
+
+## Creature tiles (0.6.0)
+
+Creatures are drawn as 16x16 tiles in the style of classic roguelike tilesets: flat colours, a black outline, side view. They're our own art, not NetHack's tiles, which come under the NetHack General Public License (the project is clean-room). The tiles stand one square tall on the floor, keep their pixels crisp, dim in three steps with distance and darkness, and are mirrored to face the way the creature faces.
+
+- The art is plain text in `assets/tiles/creatures.txt`: a 28-colour palette, 18 templates and one line per species (template plus colour swaps, so the jackal, coyote, dingo, fox and wolf share a body). `python3 tools/mktiles.py [preview.png]` regenerates `src/render/tiles.h`. There's one tile per species, in `SPECIES` order, then one per townsperson. A compile-time check catches a missing tile.
+- `O` switches between tiles and letters. The choice is kept in `~/.cardputer-crawler` (`creatures=tiles` or `creatures=ascii`). `--ascii` / `--tiles` override it for one run, and `--shot` and `--bench` ignore the file so tests stay reproducible.
+
+![All creature tiles](docs/screenshots/m6_tiles.png)
+![Hobb at the gate](docs/screenshots/m6_gate.png) ![A jackal](docs/screenshots/m6_fight.png)
 
 ## Milestone 5: the overworld
 

@@ -36,6 +36,7 @@ int keymap_command(int key) {
     case KEY_TAB: return CMD_MINIMAP;
     case 'M': return CMD_FULLMAP;
     case 'S': case KEY_QUIT: return CMD_QUIT;
+    /* 'O' (creatures as tiles or letters) is handled in main.c: it is a display option */
     case KEY_ESC: return CMD_NONE;   /* closes overlays */
     default: return CMD_ANYKEY;
     }
