@@ -8,4 +8,7 @@ enum { M_STONE, M_FLOOR, M_CEIL, M_WOOD, M_IRON, M_LETTER0 /* + CLR_* */, M_COUN
 #define RAMP_BASE 32
 static inline uint8_t pal_ramp(int mat, int step) { return (uint8_t)(RAMP_BASE + mat * 5 + step); }
 void palette_build(uint32_t pal[256]);
+/* level look: 0 sandstone, 1 granite, 2 mossy, 3 brick. Swaps the stone, floor and ceiling ramps */
+#define THEME_COUNT 4
+void palette_theme(uint32_t pal[256], int theme);
 #endif

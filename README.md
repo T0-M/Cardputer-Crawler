@@ -50,6 +50,8 @@ Item prompts take the item's letter. `?` lists the items that fit and `*` lists 
 
 Hits are animated: a blood slash on a monster you hit (a monster you kill stays in view until the slash finishes), and a blood splotch over the view when you are hit. See `src/render/fx.c`.
 
+Each level has one of four looks (sandstone, granite, mossy stone, brick): a palette swap for stone, floor and ceiling plus small changes to brick size, floor slabs, beams and moss. Level 1 is always sandstone. See `palette_theme()` and `view3d_theme()`.
+
 ## Milestone 4: dungeon generation
 
 The design note is `docs/m4-dungeon.md`: how NetHack 3.6.7 builds a level, in our own words, plus our changes.

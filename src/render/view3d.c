@@ -15,6 +15,23 @@ static float  G_z[VIEW_H][MAXW];
 static uint32_t G_oid[VIEW_H][MAXW];
 static float  G_err[2][MAXW + 2];
 
+/* per-look shape: brick rows per wall, bricks per square, floor slabs per square, beams, moss */
+typedef struct { float rows, bw, fs; int beams, moss; } Look;
+static const Look LOOKS[THEME_COUNT] = {
+    { 5, 2,    2,    1, 0 },   /* sandstone */
+    { 4, 1.5f, 1.5f, 1, 0 },   /* granite: big blocks, big flags */
+    { 5, 2,    2,    0, 1 },   /* mossy: rough ceiling, moss low on the walls, damp floor */
+    { 7, 3,    3,    1, 0 },   /* brick: small bricks, small tiles */
+};
+static Look TH = { 5, 2, 2, 1, 0 };
+
+int view3d_theme(const Game *g) {
+    if (g->dlvl <= 1) return 0;
+    int t = (int)((g->dlvl - 1 + g->seed % THEME_COUNT) % THEME_COUNT);
+    if (g->dlvl == 2 && t == 0) t = 1;
+    return t;
+}
+
 static float light_at(const Game *g, int cx, int cy, float z) {
     int lit = (cx >= 0 && cy >= 0 && cx < MAP_W && cy < MAP_H) ? g->lit[cy][cx] : 0;
     if (lit) return 0.95f / (1 + 0.03f * z * z);
@@ -26,9 +43,9 @@ static float fracf(float x) { return x - floorf(x); }
 /* ---- textures: return luminance 0..1 and set material ---- */
 static float wall_tex(float u, float v, int mx, int my, char tile, uint8_t *mat, int *door_inner) {
     *mat = M_STONE; *door_inner = 0;
-    float r = floorf(v * 5), fv = v * 5 - r;
+    float r = floorf(v * TH.rows), fv = v * TH.rows - r;
     float off = hash3((int)r, mx * 7 + my * 13, 1) * 0.6f;
-    float s = u * 2 + off, bi = floorf(s), fu = s - bi;
+    float s = u * TH.bw + off, bi = floorf(s), fu = s - bi;
     float base = 0.52f + 0.22f * (hash3((int)bi, (int)r, mx * 31 + my * 17) - 0.5f);
     float t = base + 0.28f * (fbm(u * 9 + mx * 3, v * 9 + my * 5, 3) - 0.5f);
     if (fv > 0.78f) t += 0.14f;
@@ -39,6 +56,10 @@ static float wall_tex(float u, float v, int mx, int my, char tile, uint8_t *mat,
                 vnoise(u * 3 + mx * 5 + 40, v * 3 + my * 3) > 0.62f;
     int mortar = fu < 0.035f || fu > 0.965f || fv < 0.05f || fv > 0.95f;
     float lum = (mortar || crack) ? 0.06f : t;
+    if (TH.moss) {   /* dark moss creeping up from the floor */
+        float m = fbm(u * 4 + mx * 7, v * 6 + my * 3, 3);
+        if (m > 0.5f && v < 0.15f + 0.5f * (m - 0.5f) * 2) lum *= 0.62f;
+    }
     if (tile == T_DOOR_C) {
         int inner = u > 0.16f && u < 0.84f && v < 0.84f;
         int frame = u > 0.12f && u < 0.88f && v < 0.88f && !inner;
@@ -62,11 +83,12 @@ static float wall_tex(float u, float v, int mx, int my, char tile, uint8_t *mat,
 }
 static float floor_tex(float wx, float wy, char tile, uint8_t *mat, uint32_t *oid) {
     *mat = M_FLOOR; *oid = 1;
-    float r = floorf(wy * 2), fv = wy * 2 - r;
+    float r = floorf(wy * TH.fs), fv = wy * TH.fs - r;
     float off = hash3((int)r, 5, 0) * 0.7f;
-    float q = wx * 2 + off, bi = floorf(q), fu = q - bi;
+    float q = wx * TH.fs + off, bi = floorf(q), fu = q - bi;
     float t = 0.5f + 0.2f * (hash3((int)bi, (int)r, 9) - 0.5f) + 0.3f * (fbm(wx * 7, wy * 7, 3) - 0.5f);
     float lum = (fu < 0.05f || fu > 0.95f || fv < 0.06f || fv > 0.94f) ? 0.08f : t;
+    if (TH.moss && fbm(wx * 1.3f + 11, wy * 1.3f + 5, 3) > 0.62f) lum *= 0.72f;   /* damp patches */
     if (tile == T_DOWN || tile == T_UP) {
         float lx = fracf(wx), ly = fracf(wy);
         if (lx > 0.1f && lx < 0.9f && ly > 0.1f && ly < 0.9f) {
@@ -81,9 +103,9 @@ static float floor_tex(float wx, float wy, char tile, uint8_t *mat, uint32_t *oi
 }
 static float ceil_tex(float wx, float wy, uint8_t *mat) {
     float m = fabsf(fracf(wy) - 0.5f);
-    int beam = m < 0.09f;
+    int beam = TH.beams && m < 0.09f;
     float lum = beam ? 0.5f + 0.2f * (fbm(wx * 30, wy * 2, 2) - 0.5f) : 0.35f + 0.25f * (fbm(wx * 5, wy * 5, 3) - 0.5f);
-    if (fabsf(m - 0.09f) < 0.015f) lum = 0.05f;
+    if (TH.beams && fabsf(m - 0.09f) < 0.015f) lum = 0.05f;
     *mat = beam ? M_WOOD : M_CEIL;
     return lum * 0.75f;
 }
@@ -104,6 +126,7 @@ static float glyph_sample(char ch, float gx, float gy) {
 }
 
 void view3d_draw(const Game *g, uint8_t fb[SCR_H][SCR_W], int vw) {
+    TH = LOOKS[view3d_theme(g)];
     const float f = vw >= 300 ? 125.0f : 105.0f;
     const float cx = vw / 2.0f, cy = VIEW_H / 2.0f;
     float fwx = DIR_DX[g->facing], fwy = DIR_DY[g->facing];

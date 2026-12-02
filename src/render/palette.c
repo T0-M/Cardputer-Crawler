@@ -30,3 +30,28 @@ void palette_build(uint32_t pal[256]) {
         for (int s = 0; s < 4; s++) pal[RAMP_BASE + m * 5 + 1 + s] = RAMPS[m][s];
     }
 }
+
+static const uint32_t THEME_RAMPS[THEME_COUNT][3][4] = {
+    { { RGB(52,40,38),  RGB(104,84,70),  RGB(168,140,108), RGB(226,204,164) },    /* sandstone */
+      { RGB(44,36,34),  RGB(88,74,62),   RGB(140,120,96),  RGB(196,176,140) },
+      { RGB(30,26,30),  RGB(60,52,54),   RGB(100,88,84),   RGB(150,134,120) } },
+    { { RGB(44,44,50),  RGB(88,90,98),   RGB(140,142,148), RGB(200,202,204) },    /* granite */
+      { RGB(38,38,44),  RGB(74,76,84),   RGB(116,118,124), RGB(170,170,172) },
+      { RGB(26,26,32),  RGB(52,52,60),   RGB(86,88,96),    RGB(130,132,138) } },
+    { { RGB(38,44,34),  RGB(78,90,66),   RGB(128,138,104), RGB(186,192,152) },    /* mossy */
+      { RGB(34,38,30),  RGB(68,76,58),   RGB(110,116,88),  RGB(160,164,128) },
+      { RGB(24,28,24),  RGB(48,56,46),   RGB(80,88,72),    RGB(120,126,104) } },
+    { { RGB(60,30,26),  RGB(116,58,44),  RGB(170,96,70),   RGB(222,156,120) },    /* brick */
+      { RGB(46,36,32),  RGB(90,72,60),   RGB(138,114,92),  RGB(190,166,134) },
+      { RGB(32,24,24),  RGB(62,48,46),   RGB(100,82,76),   RGB(148,124,110) } },
+};
+void palette_theme(uint32_t pal[256], int theme) {
+    static const int mats[3] = { M_STONE, M_FLOOR, M_CEIL };
+    if (theme < 0 || theme >= THEME_COUNT) theme = 0;
+    for (int k = 0; k < 3; k++) for (int s = 0; s < 4; s++)
+    {   /* blend a quarter back towards sandstone so the looks stay in one family */
+        uint32_t a = THEME_RAMPS[theme][k][s], b = THEME_RAMPS[0][k][s], c = 0;
+        for (int sh = 0; sh < 24; sh += 8) c |= (uint32_t)((((a >> sh) & 255) * 3 + ((b >> sh) & 255)) / 4) << sh;
+        pal[RAMP_BASE + mats[k] * 5 + 1 + s] = c;
+    }
+}

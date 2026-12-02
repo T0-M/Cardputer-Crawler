@@ -152,42 +152,64 @@ static void draw_alerts(const Game *g, uint8_t fb[SCR_H][SCR_W], int vw) {
     }
 }
 
+static int text2(uint8_t fb[SCR_H][SCR_W], int x, int y, const char *s, uint8_t c) {   /* double size */
+    for (; *s; s++, x += 12) {
+        unsigned char ch = (unsigned char)*s;
+        if (ch < 32 || ch > 126) continue;
+        for (int r = 0; r < 8; r++) for (int b = 0; b < 5; b++)
+            if (FONT5X8[ch - 32][r] >> (4 - b) & 1) rect(fb, x + b * 2, y + r * 2, x + b * 2 + 1, y + r * 2 + 1, c);
+    }
+    return x;
+}
+
 static void tombstone(const Game *g, uint8_t fb[SCR_H][SCR_W]) {
-    /* dithered stone slab with a rounded top, then the inscription */
-    const int cx = 160, top = 16, w = 64, bot = 126;
+    /* dithered stone slab with a rounded top, a smooth pale face for the inscription */
+    const int cx = 160, top = 14, w = 74, bot = 128;
+    const float ah = w * 0.7f;                         /* height of the rounded top */
     float err[2][SCR_W + 2] = {{0}};
     for (int y = top; y <= bot + 6; y++) {
         float *cur = err[y & 1], *nxt = err[(y + 1) & 1];
         memset(nxt, 0, sizeof(float) * (SCR_W + 2));
         for (int x = cx - w - 14; x <= cx + w + 14; x++) {
-            int in = 0, grass = y > bot;
-            float dx = (float)(x - cx) / w, dy = (float)(y - (top + w * 0.7f)) / (w * 0.7f);
-            if (y >= top + w * 0.7f) in = abs(x - cx) <= w && y <= bot;
+            int in = 0, face = 0, grass = y > bot;
+            float dx = (float)(x - cx) / w, dy = (float)(y - (top + ah)) / ah;
+            if (y >= top + ah) in = abs(x - cx) <= w && y <= bot;
             else in = dx * dx + dy * dy <= 1;
+            /* the face: the same outline, 10 pixels in */
+            float fw = w - 10, fdx = (float)(x - cx) / fw, fdy = (float)(y - (top + ah)) / (ah - 10);
+            if (!grass && y < bot - 4) face = y >= top + ah ? abs(x - cx) <= fw : fdx * fdx + fdy * fdy <= 1;
             if (!in && !grass) continue;
+            if (face) { fb[y][x] = PAL_PARCH0 + 4; continue; }   /* flat colour: no dither behind letters */
             float l = grass ? 0.45f + 0.3f * (hash3(x, y, 4) - 0.5f)
-                            : 0.6f + 0.22f * (fbm(x * 0.08f, y * 0.08f, 4) - 0.5f) - 0.3f * fmaxf(0, dx) * fmaxf(0, dx) + 0.1f * fmaxf(0, -dx);
-            if (!grass && abs(x - cx) < 40 && y > top + 8 && y < bot - 6) l = 0.84f + 0.05f * (fbm(x * 0.1f, y * 0.1f, 2) - 0.5f);
+                            : 0.36f + 0.3f * (fbm(x * 0.08f, y * 0.08f, 4) - 0.5f) - 0.3f * fmaxf(0, dx) * fmaxf(0, dx) + 0.1f * fmaxf(0, -dx);
             float v = l * 4 + cur[x + 1];
             int q = (int)lrintf(v); if (q < 0) q = 0; if (q > 4) q = 4;
             float e = v - q;
             cur[x + 2] += e * 7 / 16; nxt[x] += e * 3 / 16; nxt[x + 1] += e * 5 / 16; nxt[x + 2] += e / 16;
-            fb[y][x] = pal_ramp(grass ? M_LETTER0 + CLR_GREEN : M_STONE, q);
+            fb[y][x] = grass ? pal_ramp(M_LETTER0 + CLR_GREEN, q) : (uint8_t)(PAL_PARCH0 + (q > 2 ? 2 : q));
         }
     }
-    char buf[160]; const char *lines[8]; char l3[24], l5[24], l6[24];
+    /* chiselled edge round the face (from a copy, so the edge doesn't spread) */
+    static uint8_t face[SCR_H][SCR_W];
+    for (int y = 0; y < SCR_H; y++) for (int x = 0; x < SCR_W; x++) face[y][x] = fb[y][x] == PAL_PARCH0 + 4;
+    for (int y = top + 1; y < bot; y++) for (int x = cx - w; x <= cx + w; x++)
+        if (face[y][x] && (!face[y - 1][x] || !face[y][x - 1] || !face[y][x + 1] || !face[y + 1][x])) fb[y][x] = PAL_INK;
+    char buf[160]; const char *lines[6]; char l3[24], l5[32];
     snprintf(l3, sizeof l3, "%d gold", g->gold);
-    snprintf(l5, sizeof l5, "turn %ld", g->turn);
-    snprintf(l6, sizeof l6, "Dlvl %d", g->dlvl);
+    snprintf(l5, sizeof l5, "Dlvl %d, turn %ld", g->dlvl, g->turn);
     const char *by = g->killer;                    /* "killed by a jackal" -> two lines */
     char k1[64] = "", k2[64] = "";
     const char *sp = strstr(by, " by ");
     if (sp) { snprintf(k1, sizeof k1, "%.*s", (int)(sp - by + 3), by); snprintf(k2, sizeof k2, "%s", sp + 4); }
     else snprintf(k1, sizeof k1, "%s", by);
-    lines[0] = "REST"; lines[1] = "IN"; lines[2] = "PEACE"; lines[3] = "the hero";
-    lines[4] = l3; lines[5] = k1; lines[6] = k2; lines[7] = l5;
-    for (int i = 0; i < 8; i++) text(fb, cx - (int)strlen(lines[i]) * 5 / 2, top + 22 + i * 10, lines[i], PAL_INK);
-    text(fb, cx - (int)strlen(l6) * 5 / 2, top + 22 + 8 * 10, l6, PAL_INK);
+    text2(fb, cx - 29, top + 20, "R I P", PAL_INK);
+    lines[0] = "the hero"; lines[1] = k1; lines[2] = k2; lines[3] = l3; lines[4] = l5;
+    int n = 5, y = top + 44;
+    for (int i = 0; i < n; i++) {
+        if (!lines[i][0]) continue;
+        text(fb, cx - (int)strlen(lines[i]) * 5 / 2, y, lines[i], i == 0 ? PAL_INK : PAL_MAPINK);
+        y += i == 0 || i == 2 ? 13 : 10;   /* a gap after the name and after the cause */
+    }
     text(fb, 2, 1, "You die...", PAL_TXT);
     snprintf(buf, sizeof buf, "%s on dungeon level %d, turn %ld.", g->killer, g->dlvl, g->turn);
     buf[0] = (char)(buf[0] - 32 * (buf[0] >= 'a' && buf[0] <= 'z'));
@@ -252,6 +274,9 @@ void render_frame(const Game *g, uint8_t fb[SCR_H][SCR_W]) {
         return;
     }
     int vw = g->show_minimap ? 232 : SCR_W;
+    static int cur_theme = 0;
+    int th = view3d_theme(g);
+    if (th != cur_theme) { palette_theme(PAL, th); cur_theme = th; }
     view3d_draw(g, fb, vw);
     if (g->show_minimap) {
         for (int y = VIEW_Y; y < VIEW_Y + VIEW_H; y++) for (int x = vw; x < SCR_W; x++) fb[y][x] = PARCH[y][x];
