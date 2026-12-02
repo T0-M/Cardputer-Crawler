@@ -45,3 +45,4 @@ Log of design decisions: date, decision, reason. Newest at the bottom.
 | 2026-12-02 | **Conversation is free** (no game time); walk into townsfolk or press Enter to talk; townsfolk can't be attacked | Ultima-style keyword talk without risk from wandering monsters mid-sentence |
 | 2026-12-02 | **Brush costs two turns a step**; trees and the river block movement but not sight | "Travel costs time and food" from the design, kept simple |
 | 2026-12-02 | Enter order becomes: pick up, stairs, talk, door | Talking slots in before doors; doors and people never share a square |
+| 2026-12-02 | **Conversations are a choice of responses**, not typed keywords: number keys or Up/Down + Enter. New lines appear as NPCs mention things | admin: "conversations with npc's should be a choice of responses, rather than typing out". Replaces the typed-keyword design (mock-up H) |

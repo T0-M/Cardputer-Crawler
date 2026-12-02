@@ -58,7 +58,6 @@ enum { STATE_PLAY, STATE_DEAD };
 enum { UHS_SATIATED, UHS_NOT_HUNGRY, UHS_HUNGRY, UHS_WEAK, UHS_FAINTING };
 /* what the next key goes to */
 enum { UI_NONE, UI_PROMPT, UI_MENU, UI_TALK };
-#define TALK_IN 16
 /* menu kinds: a plain list, or one where a letter picks an item for ui_act */
 enum { MENU_LIST, MENU_PICK, MENU_PICKUP };
 /* actions that take an item */
@@ -96,11 +95,11 @@ typedef struct {
     char ui_prompt[128];
     char menu_title[MSG_LEN];
     char menu_line[MENU_MAX][MSG_LEN]; char menu_key[MENU_MAX]; int menu_n;
-    /* conversation (UI_TALK): who, their last reply, what you are typing, topics you know */
+    /* conversation (UI_TALK): who, their last reply, the line you're pointing at, topics */
     int talk_mon;                    /* mon[] index */
     char talk_reply[320];
-    char talk_in[TALK_IN + 1];
-    uint32_t talk_known[8];          /* per NPC, a bit per topic */
+    int talk_sel;
+    uint32_t talk_known[8], talk_asked[8];   /* per NPC, a bit per topic */
     int brush;                       /* standing in brush: the next step costs double */
     long turn;
     uint64_t seed;
@@ -129,7 +128,8 @@ int  game_solid(char t);    /* stops movement: walls, closed doors, trees, water
 const char *game_place(const Game *g);   /* "Fenwold Moor", or NULL in the dungeon */
 /* talk.c, for the renderer */
 const char *npc_name(const Game *g);     /* the NPC you are talking to: "Brother Aldous, keeper of the shrine" */
-int  npc_topics(const Game *g, const char **words, int max);   /* the topics you know, in order */
+/* what you can say: lines[] and whether each is new (or a service); returns how many */
+int  npc_options(const Game *g, const char **lines, uint8_t *fresh, int max);
 int  game_thing_at(const Game *g, int x, int y, Thing *out);   /* monster before item */
 int  game_things(const Game *g, Thing *out, int max);
 void game_update_vision(Game *g);

@@ -65,7 +65,7 @@ Full keymap: `m0/step3-keymap.md`.
 
 - **Overworld:** hand-designed, explored in the same first-person view, always in daylight (no day/night cycle), with travel time and food. The clock still runs for hunger and timeouts, but there are no time-of-day schedules: shops and temples are always open. It holds towns, villages, wilderness, ruins, shrines and dungeon entrances.
 - **Towns:** shops (shopkeeper rules), temples with priests, an inn (rest, and the save point if used), quest givers.
-- **Dialogue:** Ultima-style keywords. You type a topic and press Enter. New keywords are highlighted as NPCs mention them, and Tab completes known keywords (mock-up H).
+- **Dialogue:** a numbered choice of responses (number key, or Up/Down and Enter). New lines appear when an NPC mentions something, highlighted in gold. *(Changed 2026-12-02 from typed Ultima-style keywords.)*
 - **Dungeons:** several, each with its own theme, entered from the overworld. Most levels are procedural (rooms and corridors, caves, mazes), with hand-built special levels including Grimrock-style puzzle floors.
 - **Main quest and endgame:** tied to the premise, which is still open.
 

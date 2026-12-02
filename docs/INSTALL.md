@@ -1,9 +1,9 @@
-# Installing on the CardputerZero (v0.5.0)
+# Installing on the CardputerZero (v0.5.1)
 
 1. Copy the arm64 .deb to the device and install it (it replaces earlier versions):
    ```sh
-   scp cardputer-crawler_0.5.0_arm64.deb pi@<device-ip>:/tmp/
-   ssh pi@<device-ip> "sudo apt install /tmp/cardputer-crawler_0.5.0_arm64.deb"
+   scp cardputer-crawler_0.5.1_arm64.deb pi@<device-ip>:/tmp/
+   ssh pi@<device-ip> "sudo apt install /tmp/cardputer-crawler_0.5.1_arm64.deb"
    ```
 2. A **Crawler** card with a stone-archway icon appears in the launcher within a few seconds. Select it and press Enter.
    If it doesn't show up, run `systemctl --user restart APPLaunch.service` on the device.
@@ -12,10 +12,13 @@
    `<` `>` stairs, `:` look here, `;` look ahead, `.` rest, `s` search, `k` kick, `F` fight, `o` `c` doors, `\` discoveries, `h` log, `Tab` minimap, `M` map.
    `S` (Shift+s) quits back to the launcher. Holding Esc for about 3 seconds also closes it (that's the launcher's own exit).
 
+## New in 0.5.1
+- Conversations are now a list of things to say. Press the number of a line, or move with Up/Down (Fn+F / Fn+X) and press Enter. Esc leaves.
+
 ## New in 0.5.0: the outside world
 - You start on the road outside the walled town of Fenwold. The dungeon is down the worn steps in the ruin east of the river, and the stairs up from level 1 bring you back out.
-- Walk into a villager (or press Enter facing them) to talk. Type a topic and press Enter; Tab completes a topic you know; Esc leaves. Gold words are new topics.
-- The inn sells food (`buy`), and the shrine heals you for a donation (`donate`).
+- Walk into a villager (or press Enter facing them) to talk.
+- The inn sells food, and the shrine heals you for a donation.
 - Brush is slow going (two turns a step); trees and the river block your way. Wild animals roam outside the walls.
 - It is always daytime.
 

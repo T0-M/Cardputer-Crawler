@@ -23,5 +23,5 @@ gen_town_road|3|
 gen_town_minimap|3|\U\U\U\U\t
 gen_moor_map|3|M
 gen_inn_inside|3|]\U\U\U\U\U\U\U\U\U\U\U\U\L\U\U\n\n\n\n\U\U\U\R
-gen_talk|3|]\U\U\U\U\U\U\U\U\U\U\U\U\L\U\U\n\n\n\n\U\U\U\U\L\njob\nbr
+gen_talk|3|]\U\U\U\U\U\U\U\U\U\U\U\U\L\U\U\n\n\n\n\U\U\U\U2\D\D
 gen_road_east|3|\U\U\U\R\U\U\U\U\U\U\U\U\U\U\U\U\U\U\U\U\U\U\U\U\U\U

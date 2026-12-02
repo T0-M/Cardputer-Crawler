@@ -342,20 +342,22 @@ int main(void) {
       long t0 = g.turn;
       key(&g, CMD_FWD, 0);
       CHECK(g.ui_mode == UI_TALK && g.turn == t0 && g.px == m->x && strstr(npc_name(&g), "Marta"));
-      const char *w[12]; CHECK(npc_topics(&g, w, 12) == 4);                    /* name job bye + mark */
-      key(&g, CMD_NONE, 'j'); key(&g, CMD_NONE, 9); CHECK(!strcmp(g.talk_in, "job"));
-      key(&g, CMD_NONE, 13); CHECK(strstr(g.talk_reply, "bread") && npc_topics(&g, w, 12) == 5);
-      const char *bw = "bread"; for (const char *p = bw; *p; p++) key(&g, CMD_NONE, *p);
-      key(&g, CMD_NONE, 13);
+      const char *w[12]; uint8_t fr[12];
+      CHECK(npc_options(&g, w, fr, 12) == 4 && strstr(w[3], "Farewell"));   /* name, job, mark, bye */
+      key(&g, CMD_NONE, '2'); CHECK(strstr(g.talk_reply, "bread") && npc_options(&g, w, fr, 12) == 5);
+      CHECK(strstr(w[2], "bread") && fr[2] && !fr[3]);                       /* new lines first, asked ones after */
+      key(&g, CMD_BACK, 0); key(&g, CMD_BACK, 0); CHECK(g.talk_sel == 2);
+      key(&g, CMD_NONE, 13); CHECK(strstr(g.talk_reply, "ration"));
       int gold0 = g.gold, food0 = 0, food1 = 0;
       for (int i = 0; i < INV_MAX; i++) if (g.inv[i].type == O_FOOD_RATION) food0 += g.inv[i].quan;
-      key(&g, CMD_NONE, 'b'); key(&g, CMD_NONE, 'u'); key(&g, CMD_NONE, 'y'); key(&g, CMD_NONE, 13);
+      { int k = npc_options(&g, w, fr, 12), pick = -1;
+        for (int i = 0; i < k; i++) if (strstr(w[i], "buy")) pick = i;
+        CHECK(pick >= 0); key(&g, CMD_NONE, '1' + pick); }
       for (int i = 0; i < INV_MAX; i++) if (g.inv[i].type == O_FOOD_RATION) food1 += g.inv[i].quan;
-      CHECK(g.gold == gold0 - 8 && food1 == food0 + 1);
-      key(&g, CMD_NONE, 'z'); key(&g, CMD_NONE, 'z'); key(&g, CMD_NONE, 'z'); key(&g, CMD_NONE, 13);
-      CHECK(g.ui_mode == UI_TALK && strstr(g.talk_reply, "Couldn't"));
-      key(&g, CMD_NONE, 'w'); key(&g, CMD_NONE, 8); CHECK(g.talk_in[0] == 0);
-      key(&g, CMD_NONE, 'b'); key(&g, CMD_NONE, 'y'); key(&g, CMD_NONE, 'e'); key(&g, CMD_NONE, 13);
+      CHECK(g.gold == gold0 - 8 && food1 == food0 + 1 && g.ui_mode == UI_TALK);
+      key(&g, CMD_NONE, '9'); CHECK(g.ui_mode == UI_TALK);                      /* no line 9: nothing happens */
+      key(&g, CMD_FWD, 0); CHECK(g.talk_sel == npc_options(&g, w, fr, 12) - 1); /* Up wraps to Farewell */
+      key(&g, CMD_NONE, 13);
       CHECK(g.ui_mode == UI_NONE && msgs_contain(&g, "jackals"));
       key(&g, CMD_FIGHT, 'F'); CHECK(g.turn == t0 && msgs_contain(&g, "strike") && m->alive);
       key(&g, CMD_USE, 13); CHECK(g.ui_mode == UI_TALK);

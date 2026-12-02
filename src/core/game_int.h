@@ -30,7 +30,7 @@ void mklev(Game *g, int dlvl);
 int  inv_add(Game *g, const Obj *o);
 void overworld_make(Game *g);         /* overworld.c */
 void talk_start(Game *g, Monster *m);
-void talk_key(Game *g, int ch);
+void talk_key(Game *g, int cmd, int ch);
 int  npc_colour(int npc);
 const char *npc_label(int npc);
 int  clear_line(const Game *g, int x0, int y0, int x1, int y1);

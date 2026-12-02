@@ -5,7 +5,7 @@
 #   make golden    regenerate the golden screenshots after an intended visual change
 #   make deb       static arm64 + armhf .deb packages (cross compilers + dpkg-deb) -> dist/
 CC      ?= cc
-VERSION ?= 0.5.0
+VERSION ?= 0.5.1
 CFLAGS  ?= -std=c11 -O2 -Wall -Wextra
 LDLIBS  = -lm
 CORE    = src/core/game.c src/core/items.c src/core/mklev.c src/core/obj.c src/core/monst.c src/core/rng.c src/core/overworld.c src/core/talk.c

@@ -24,11 +24,10 @@ Names (Fenwold, Marta, Brother Aldous, Hobb, Old Wenna, the Tithe) are placehold
 Four townsfolk, shown as `@` in their own colour: Marta at the inn, Brother Aldous at the shrine, Hobb at the gate, and Old Wenna in her cottage (the only one who wanders, and only around her cottage).
 
 - **Walk into someone, or press Enter facing them,** to talk. They are never hostile, and `F` or `k` against them refuses without spending time.
-- Talking takes no game time. The panel shows who you are talking to, their reply, the topics you know and your question.
-- Type a topic and press **Enter**. **Tab** completes to a known topic, and pressing it again cycles through them. **Backspace** deletes and **Esc** leaves. `bye` ends the conversation politely.
-- Everyone knows `name`, `job` and `bye`. A word shown in gold in a reply is a new topic and is added to your list.
-- Matching: exact word, then a unique topic that starts with what you typed (3+ letters), then the first four letters (so `wolf` finds `wolves`, Ultima-style).
-- Two services: `buy` at the inn (a food ration for 8 gold), and `donate` at the shrine (10 gold heals you fully and cures food poisoning).
+- Talking takes no game time. The panel shows who you are talking to, their reply, and a numbered list of things you can say.
+- **Press a number** to say that line, or move the pointer with **Up/Down** (Fn+F / Fn+X) and press **Enter**. **Esc** leaves. "Farewell." ends the conversation politely. *(Changed in 0.5.1: you used to type topics.)*
+- Everyone can be asked their name and what they do. A word shown in gold in a reply opens a new line in the list. Lines you haven't said yet come first, in gold; lines you've already said follow in plain text; "Farewell." is always last.
+- Two services, which stay at the top of the list once found: buying a ration at the inn (8 gold), and asking Brother Aldous to tend your wounds (10 gold heals you fully and cures food poisoning).
 
 ## Enter, in order
 

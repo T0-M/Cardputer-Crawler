@@ -54,7 +54,7 @@ Each level has one of four looks (sandstone, granite, mossy stone, brick): a pal
 
 ## Milestone 5: the overworld
 
-The game starts on the road outside the walled town of Fenwold. Walk into a villager (or press Enter facing them) to talk: type a topic and press Enter, Tab completes, Esc leaves. The inn sells food, the shrine heals for a donation, and the dungeon starts at the old cistern east of the river. It is always daytime. Design note: `docs/m5-overworld.md`.
+The game starts on the road outside the walled town of Fenwold. Walk into a villager (or press Enter facing them) to talk, then pick what to say with a number key (or Up/Down and Enter). Esc leaves. The inn sells food, the shrine heals for a donation, and the dungeon starts at the old cistern east of the river. It is always daytime. Design note: `docs/m5-overworld.md`.
 
 ![Road to Fenwold](docs/screenshots/m5_town_road.png) ![Talking to Marta](docs/screenshots/m5_talk.png)
 

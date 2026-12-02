@@ -790,7 +790,7 @@ void game_input(Game *g, int cmd, int ch) {
     }
     if (g->ui_mode == UI_TALK) {          /* a conversation takes every key, and no time */
         g->n_msgs = 0; g->msg_cur = 0;
-        talk_key(g, ch);
+        talk_key(g, cmd, ch);
         after_action(g);
         return;
     }

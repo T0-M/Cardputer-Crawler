@@ -140,14 +140,14 @@ static void draw_map(const Game *g, uint8_t fb[SCR_H][SCR_W], int ox, int oy, in
     }
 }
 
-/* the conversation panel: who, what they said (topics in gold), what you know, your question */
+/* the conversation panel: who, what they said (new topics in gold), then what you can say */
 static void draw_talk(const Game *g, uint8_t fb[SCR_H][SCR_W]) {
-    const int y0 = 96;
+    const int y0 = 72;
     rect(fb, 0, 0, SCR_W - 1, 9, PAL_INK);
     text(fb, 2, 1, npc_name(g), PAL_GOLD);
     rect(fb, 0, y0, SCR_W - 1, SCR_H - 1, PAL_INK);
     for (int x = 0; x < SCR_W; x++) put(fb, x, y0, PAL_DIM);
-    /* word-wrap the reply at 62 columns, braces switch to gold and are not shown */
+    /* word-wrap the reply at 62 columns; braces switch to gold and are not shown */
     const char *p = g->talk_reply; int line = 0, gold = 0;
     while (*p && line < 4) {
         int col = 0, last_sp = -1; const char *q = p, *brk = NULL;
@@ -162,19 +162,18 @@ static void draw_talk(const Game *g, uint8_t fb[SCR_H][SCR_W]) {
         p = end; while (*p == ' ') p++;
         line++;
     }
-    const char *w[12]; int n = npc_topics(g, w, 12);
-    int x = text(fb, 4, y0 + 40, "Known:", PAL_DIM);
-    for (int i = 0; i < n && x < SCR_W - 20; i++) {
-        char up[24]; int k = 0;
-        for (; w[i][k] && k < 23; k++) up[k] = (char)(w[i][k] >= 'a' && w[i][k] <= 'z' ? w[i][k] - 32 : w[i][k]);
-        up[k] = 0;
-        int fresh = 0;                                         /* just mentioned: gold */
-        for (const char *r = g->talk_reply; (r = strchr(r, '{')) != NULL; r++) if (!strncasecmp(r + 1, w[i], strlen(w[i]))) fresh = 1;
-        x = text(fb, x + 5, y0 + 40, up, fresh ? PAL_GOLD : PAL_TXT);
+    /* your choices, six at a time around the pointer */
+    const int oy = y0 + 41;
+    for (int x = 0; x < SCR_W; x += 2) put(fb, x, oy - 3, PAL_DIM);
+    const char *opt[12]; uint8_t fresh[12]; int n = npc_options(g, opt, fresh, 12);
+    int sel = g->talk_sel < n ? g->talk_sel : 0, first = sel > 5 ? sel - 5 : 0;
+    for (int i = first; i < n && i < first + 6; i++) {
+        int y = oy + (i - first) * 9;
+        char buf[72]; snprintf(buf, sizeof buf, "%d %s", i + 1, opt[i]);
+        if (i == sel) { rect(fb, 0, y - 1, SCR_W - 1, y + 7, PAL_DIM); text(fb, 2, y, ">", PAL_WHITE); }
+        text(fb, 10, y, buf, i == sel ? PAL_WHITE : fresh[i] ? PAL_GOLD : PAL_TXT);
     }
-    char buf[48]; snprintf(buf, sizeof buf, "Ask about: %s_", g->talk_in);
-    text(fb, 4, y0 + 52, buf, PAL_WHITE);
-    text(fb, 4, y0 + 63, "Type a word + Enter. Tab completes. Esc leaves.", PAL_DIM);
+    if (n > 6) text(fb, SCR_W - 30, oy, first > 0 ? "more^" : "", PAL_DIM);
 }
 
 static void draw_alerts(const Game *g, uint8_t fb[SCR_H][SCR_W], int vw) {
