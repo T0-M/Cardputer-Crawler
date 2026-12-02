@@ -1,16 +1,23 @@
-# Installing on the CardputerZero (v0.4.3)
+# Installing on the CardputerZero (v0.5.0)
 
 1. Copy the arm64 .deb to the device and install it (it replaces earlier versions):
    ```sh
-   scp cardputer-crawler_0.4.3_arm64.deb pi@<device-ip>:/tmp/
-   ssh pi@<device-ip> "sudo apt install /tmp/cardputer-crawler_0.4.3_arm64.deb"
+   scp cardputer-crawler_0.5.0_arm64.deb pi@<device-ip>:/tmp/
+   ssh pi@<device-ip> "sudo apt install /tmp/cardputer-crawler_0.5.0_arm64.deb"
    ```
 2. A **Crawler** card with a stone-archway icon appears in the launcher within a few seconds. Select it and press Enter.
    If it doesn't show up, run `systemctl --user restart APPLaunch.service` on the device.
 3. Keys: **Fn+F** forward, **Fn+X** back, **Fn+Z / Fn+C** turn, Shift+Fn+Z/C (or `[` `]`) strafe.
-   NetHack keys for the rest: `,` pick up, Enter picks up, takes the stairs or opens the door ahead, `d` drop, `i` inventory, `e` eat, `q` drink, `r` read, `w` wield, `W` wear, `T` take off,
+   NetHack keys for the rest: `,` pick up, Enter picks up, takes the stairs, talks, or opens the door ahead, `d` drop, `i` inventory, `e` eat, `q` drink, `r` read, `w` wield, `W` wear, `T` take off,
    `<` `>` stairs, `:` look here, `;` look ahead, `.` rest, `s` search, `k` kick, `F` fight, `o` `c` doors, `\` discoveries, `h` log, `Tab` minimap, `M` map.
    `S` (Shift+s) quits back to the launcher. Holding Esc for about 3 seconds also closes it (that's the launcher's own exit).
+
+## New in 0.5.0: the outside world
+- You start on the road outside the walled town of Fenwold. The dungeon is down the worn steps in the ruin east of the river, and the stairs up from level 1 bring you back out.
+- Walk into a villager (or press Enter facing them) to talk. Type a topic and press Enter; Tab completes a topic you know; Esc leaves. Gold words are new topics.
+- The inn sells food (`buy`), and the shrine heals you for a donation (`donate`).
+- Brush is slow going (two turns a step); trees and the river block your way. Wild animals roam outside the walls.
+- It is always daytime.
 
 ## New in 0.4.3
 - The gravestone is easier to read: a smooth pale face with dark lettering and a large RIP.

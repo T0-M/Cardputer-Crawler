@@ -97,7 +97,8 @@ char game_tile(const Game *g, int x, int y) {
     if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) return T_WALL;
     return g->tile[y][x];
 }
-int game_blocks(char t) { return t == T_WALL || t == T_DOOR_C; }
+int game_blocks(char t) { return t == T_WALL || t == T_DOOR_C || t == T_TWALL || t == T_HOUSE; }
+int game_solid(char t) { return game_blocks(t) || t == T_TREE || t == T_WATER; }
 Monster *mon_at(Game *g, int x, int y) {
     for (int i = 0; i < g->n_mon; i++)
         if (g->mon[i].alive && g->mon[i].x == x && g->mon[i].y == y) return &g->mon[i];
@@ -129,7 +130,7 @@ static uint8_t obj_colour(const Game *g, const Obj *o) {
 }
 int game_thing_at(const Game *g, int x, int y, Thing *t) {
     Monster *m = mon_at((Game *)g, x, y);
-    if (m) { *t = (Thing){ SPECIES[m->sp].sym, SPECIES[m->sp].colour, 1, x, y }; return 1; }
+    if (m) { *t = (Thing){ SPECIES[m->sp].sym, m->npc ? (uint8_t)npc_colour(m->npc) : SPECIES[m->sp].colour, 1, x, y }; return 1; }
     int i = floor_top(g, x, y);
     if (i >= 0) { *t = (Thing){ obj_glyph(g->floor[i].type), obj_colour(g, &g->floor[i]), 0, x, y }; return 1; }
     return 0;
@@ -143,7 +144,8 @@ int game_things(const Game *g, Thing *out, int max) {
     }
     for (int i = 0; i < g->n_mon && n < max; i++)
         if (g->mon[i].alive)
-            out[n++] = (Thing){ SPECIES[g->mon[i].sp].sym, SPECIES[g->mon[i].sp].colour, 1, g->mon[i].x, g->mon[i].y };
+            out[n++] = (Thing){ SPECIES[g->mon[i].sp].sym, g->mon[i].npc ? (uint8_t)npc_colour(g->mon[i].npc) : SPECIES[g->mon[i].sp].colour,
+                                1, g->mon[i].x, g->mon[i].y };
     return n;
 }
 
@@ -162,13 +164,18 @@ static void add_mon(Game *g, int sp, int x, int y, int asleep) {
 
 /* makemon.c: rndmonst: species whose level lies between depth/6 and (depth + XL)/2,
    weighted by frequency */
+static int outdoor_ok(const Game *g, int sp) {   /* only wild animals on the moor */
+    if (g->dlvl != 0) return 1;
+    return sp == SP_JACKAL || sp == SP_NEWT || sp == SP_FOX || sp == SP_COYOTE || sp == SP_GECKO ||
+           sp == SP_GIANT_RAT || sp == SP_WOLF || sp == SP_DINGO;
+}
 static int rndmonst(const Game *g) {
     int minl = g->dlvl / 6, maxl = (g->dlvl + g->xl) / 2, tot = 0;
-    for (int i = 0; i < SP_COUNT; i++) if (SPECIES[i].lvl >= minl && SPECIES[i].lvl <= maxl) tot += SPECIES[i].freq;
-    if (tot == 0) return SP_NEWT;
+    for (int i = 0; i < SP_COUNT; i++) if (SPECIES[i].lvl >= minl && SPECIES[i].lvl <= maxl && outdoor_ok(g, i)) tot += SPECIES[i].freq;
+    if (tot == 0) return g->dlvl == 0 ? SP_JACKAL : SP_NEWT;
     int r = rn2(tot);
     for (int i = 0; i < SP_COUNT; i++) {
-        if (SPECIES[i].lvl < minl || SPECIES[i].lvl > maxl) continue;
+        if (SPECIES[i].lvl < minl || SPECIES[i].lvl > maxl || !outdoor_ok(g, i)) continue;
         if (r < SPECIES[i].freq) return i;
         r -= SPECIES[i].freq;
     }
@@ -186,7 +193,7 @@ void spawn_monster(Game *g, int x, int y, int asleep) {
     for (int k = 0; k < cnt; k++) {
         for (int t = 0; t < 12; t++) {
             int nx = x + rn2(5) - 2, ny = y + rn2(5) - 2;
-            if (game_blocks(game_tile(g, nx, ny)) || mon_at(g, nx, ny) || (nx == g->px && ny == g->py)) continue;
+            if (game_solid(game_tile(g, nx, ny)) || mon_at(g, nx, ny) || (nx == g->px && ny == g->py)) continue;
             add_mon(g, sp, nx, ny, asleep);
             break;
         }
@@ -210,6 +217,7 @@ static void put_obj(Game *g, int type, int x, int y) {
     floor_add(g, &o);
 }
 static void make_level(Game *g, int lev) {
+    if (lev == 0) { overworld_make(g); return; }
     if (!game_test_map) { mklev(g, lev); return; }
     if (lev == 1) {
         load_map(g, LEVEL, ROOMS, 4);
@@ -254,13 +262,16 @@ void game_init(Game *g, uint64_t seed) {
     g->hp = g->hpmax = 16; g->pw = g->pwmax = 5; g->xl = 1; g->gold = 12; g->dlvl = 1;
     g->st = 16; g->dx = 14; g->con = 14; g->uhunger = 900; g->uhs = UHS_NOT_HUNGRY;
     items_init(g);                 /* appearances and the starting kit */
-    make_level(g, 1);
-    g->px = 15; g->py = 17;
-    if (!game_test_map)
-        for (int y = 0; y < MAP_H; y++) for (int x = 0; x < MAP_W; x++)
-            if (g->tile[y][x] == T_UP) { g->px = x; g->py = y; }
-    pline(g, game_test_map ? "You stand in a damp passage. The air smells of old stone." :
-             "You stand at the top of the stairs. The dungeon waits below.");
+    if (game_test_map) {
+        make_level(g, 1);
+        g->px = 15; g->py = 17;
+        pline(g, "You stand in a damp passage. The air smells of old stone.");
+    } else {                       /* the road south of Fenwold */
+        g->dlvl = 0;
+        make_level(g, 0);
+        g->px = 12; g->py = 17;
+        pline(g, "Ahead lies the walled town of Fenwold.");
+    }
     game_update_vision(g);
 }
 
@@ -285,7 +296,7 @@ static void change_level(Game *g, int to) {
     Monster *m = mon_at(g, g->px, g->py);     /* someone on the stairs steps aside */
     if (m) for (int d = 0; d < 4; d++) {
         int nx = g->px + DIR_DX[d], ny = g->py + DIR_DY[d];
-        if (!game_blocks(game_tile(g, nx, ny)) && !mon_at(g, nx, ny)) { m->x = nx; m->y = ny; break; }
+        if (!game_solid(game_tile(g, nx, ny)) && !mon_at(g, nx, ny)) { m->x = nx; m->y = ny; break; }
     }
 }
 static int use_stairs(Game *g, int down) {
@@ -293,10 +304,12 @@ static int use_stairs(Game *g, int down) {
     if (down && t != T_DOWN) { pline(g, "There are no stairs down here."); return 0; }
     if (!down && t != T_UP) { pline(g, "There are no stairs up here."); return 0; }
     if (encumbrance(g) >= 3) { pline(g, "You can't climb the stairs with this load."); return 0; }
-    if (!down && g->dlvl == 1) { pline(g, "These stairs lead out of the dungeon. Not yet."); return 0; }
+    if (!down && g->dlvl == 1 && game_test_map) { pline(g, "These stairs lead out of the dungeon. Not yet."); return 0; }
     if (down && g->dlvl >= (game_test_map ? 2 : MAX_LEV)) { pline(g, "Rubble blocks the stairs further down."); return 0; }
     change_level(g, g->dlvl + (down ? 1 : -1));
-    pline(g, down ? "You go down the stairs." : "You climb up the stairs.");
+    if (g->dlvl == 0) pline(g, "You climb out into daylight, among the ruins over the old cistern.");
+    else if (g->dlvl == 1 && down) pline(g, "You go down the worn steps into the old cistern.");
+    else pline(g, down ? "You go down the stairs." : "You climb up the stairs.");
     return 1;
 }
 
@@ -420,14 +433,23 @@ static int try_step(Game *g, int dir) {
     int nx = g->px + DIR_DX[dir], ny = g->py + DIR_DY[dir];
     char t = game_tile(g, nx, ny);
     Monster *m = mon_at(g, nx, ny);
+    if (m && m->npc) {                         /* walking into townsfolk starts a conversation */
+        if (dir == g->facing && !stumble) { talk_start(g, m); return 0; }
+        pline(g, "%s is in your way.", npc_label(m->npc));
+        return stumble;
+    }
     if (m) {
         if (dir == g->facing || stumble) { hero_attack(g, m); return 1; }
         pline(g, "You must face the %s to fight it.", SPECIES[m->sp].name);
         return 0;
     }
-    if (t == T_WALL) { pline(g, "You bump into the wall."); return stumble; }
+    if (t == T_WALL || t == T_TWALL || t == T_HOUSE) { pline(g, "You bump into the wall."); return stumble; }
     if (t == T_DOOR_C) { pline(g, "The door is closed."); return 0; }
+    if (t == T_TREE) { pline(g, "The trees grow too thick to pass."); return stumble; }
+    if (t == T_WATER) { pline(g, "The river runs deep and cold here. You'd rather not swim."); return stumble; }
     if (encumbrance(g) >= 5) { pline(g, "You are carrying too much to move."); return 0; }
+    if (t == T_BRUSH && game_tile(g, g->px, g->py) != T_BRUSH) pline(g, "You push into the brush. It's slow going.");
+    g->brush = t == T_BRUSH;                   /* travel: brush takes two turns a step */
     g->px = nx; g->py = ny;
     int n = floor_count(g, nx, ny), top = floor_top(g, nx, ny);
     if (n == 1) { char nm[MSG_LEN]; obj_name(g, &g->floor[top], nm, sizeof nm); pline(g, "You see here %s.", nm); }
@@ -464,6 +486,7 @@ static int kick(Game *g) {
     int x = g->px + DIR_DX[g->facing], y = g->py + DIR_DY[g->facing];
     Monster *m = mon_at(g, x, y);
     int avg = (acurr_st(g) + g->dx + g->con) / 3;
+    if (m && m->npc) { pline(g, "You think better of kicking %s.", npc_label(m->npc)); return 0; }
     if (m) {
         m->asleep = 0;
         if (hero_to_hit(g, m) > rnd(20)) {
@@ -483,7 +506,7 @@ static int kick(Game *g) {
         } else pline(g, "WHAMM!");
         return 1;
     }
-    if (t == T_WALL) {
+    if (t == T_WALL || t == T_TWALL || t == T_HOUSE || t == T_TREE) {
         pline(g, "Ouch! That hurts!");
         g->hp -= rnd(g->con > 15 ? 3 : 5);
         if (g->hp <= 0) hero_die(g, "kicked a wall");
@@ -510,12 +533,21 @@ static void look(Game *g) {
     Monster *m = mon_at(g, x, y);
     int it = floor_top(g, x, y);
     char t = game_tile(g, x, y);
-    if (m) pline(g, "%c  a %s%s.", SPECIES[m->sp].sym, m->asleep ? "sleeping " : "", SPECIES[m->sp].name);
+    if (m && m->npc) pline(g, "@  %s.", npc_label(m->npc));
+    else if (m) pline(g, "%c  a %s%s.", SPECIES[m->sp].sym, m->asleep ? "sleeping " : "", SPECIES[m->sp].name);
     else if (it >= 0) {
         char nm[MSG_LEN]; obj_name(g, &g->floor[it], nm, sizeof nm);
         pline(g, "%c  %s%s.", obj_glyph(g->floor[it].type), nm, floor_count(g, x, y) > 1 ? " and more" : "");
     }
     else if (t == T_WALL) pline(g, "#  a stone wall.");
+    else if (t == T_TWALL) pline(g, "#  a high wall of grey stone.");
+    else if (t == T_HOUSE) pline(g, "#  the timbered wall of a house.");
+    else if (t == T_TREE) pline(g, "T  a stand of trees.");
+    else if (t == T_WATER) pline(g, "~  the river.");
+    else if (t == T_BRUSH) pline(g, ";  thick brush.");
+    else if (t == T_ROAD) pline(g, "=  the road.");
+    else if (t == T_GRASS) pline(g, "\"  open moorland.");
+    else if (t == T_DOWN && g->dlvl == 0) pline(g, ">  worn steps going down into the old cistern.");
     else if (t == T_DOOR_C) pline(g, "+  a closed door.");
     else if (t == T_DOOR_O) pline(g, "'  an open door.");
     else if (t == T_DOWN) pline(g, ">  a staircase down.");
@@ -535,7 +567,7 @@ static void build_dist(const Game *g, int doors) {
         for (int d = 0; d < 4; d++) {
             int nx = x + DIR_DX[d], ny = y + DIR_DY[d];
             char c = game_tile(g, nx, ny);
-            if (c == T_WALL || (c == T_DOOR_C && (!doors || (g->flags[ny][nx] & F_LOCKED)))) continue;
+            if ((game_solid(c) && c != T_DOOR_C) || (c == T_DOOR_C && (!doors || (g->flags[ny][nx] & F_LOCKED)))) continue;
             if (dist_map[ny][nx] <= dist_map[y][x] + 1) continue;
             dist_map[ny][nx] = dist_map[y][x] + 1;
             qx[t] = nx; qy[t++] = ny;
@@ -581,8 +613,18 @@ static void mon_attack1(Game *g, Monster *m, int n, int d, int i) {
         }
     } else pline(g, "The %s misses.", s->name);
 }
+static void npc_act(Game *g, Monster *m) {   /* Old Wenna potters about at home; the rest keep their posts */
+    int dxh = g->px - m->x, dyh = g->py - m->y;
+    if (m->npc != 4 || abs(dxh) + abs(dyh) <= 1 || rn2(4)) return;
+    int d = rn2(4), nx = m->x + DIR_DX[d], ny = m->y + DIR_DY[d];
+    char t = game_tile(g, nx, ny);
+    if (game_solid(t) || t == T_DOOR_O || mon_at(g, nx, ny) || (nx == g->px && ny == g->py)) return;
+    if ((g->flags[ny][nx] & (F_TOWN | F_INDOOR)) != (g->flags[m->y][m->x] & (F_TOWN | F_INDOOR))) return;
+    m->facing = d; m->x = nx; m->y = ny;
+}
 static void mon_act(Game *g, Monster *m) {
     const Species *s = &SPECIES[m->sp];
+    if (m->npc) { npc_act(g, m); return; }
     if (m->asleep) {
         if (can_see_hero(g, m) && rn2(3)) m->asleep = 0; else return;
     }
@@ -599,16 +641,16 @@ static void mon_act(Game *g, Monster *m) {
     if (!m->track && !m->flee) {                /* hasn't noticed you: wander */
         if (rn2(3)) return;
         int d = rn2(4), nx = m->x + DIR_DX[d], ny = m->y + DIR_DY[d];
-        if (!game_blocks(game_tile(g, nx, ny)) && !mon_at(g, nx, ny) && !(nx == g->px && ny == g->py)) best = d;
+        if (!game_solid(game_tile(g, nx, ny)) && !mon_at(g, nx, ny) && !(nx == g->px && ny == g->py)) best = d;
     } else if ((s->flags & MF_ERRATIC) && !rn2(3)) {
         int d = rn2(4), nx = m->x + DIR_DX[d], ny = m->y + DIR_DY[d];
-        if (!game_blocks(game_tile(g, nx, ny)) && !mon_at(g, nx, ny) && !(nx == g->px && ny == g->py)) best = d;
+        if (!game_solid(game_tile(g, nx, ny)) && !mon_at(g, nx, ny) && !(nx == g->px && ny == g->py)) best = d;
     } else {
         int start = rn2(4);
         for (int k = 0; k < 4; k++) {
             int d = (start + k) & 3, nx = m->x + DIR_DX[d], ny = m->y + DIR_DY[d];
             char c = game_tile(g, nx, ny);
-            if (c == T_WALL || (c == T_DOOR_C && (!(s->flags & MF_DOORS) || (g->flags[ny][nx] & F_LOCKED)))) continue;
+            if ((game_solid(c) && c != T_DOOR_C) || (c == T_DOOR_C && (!(s->flags & MF_DOORS) || (g->flags[ny][nx] & F_LOCKED)))) continue;
             if (mon_at(g, nx, ny) || (nx == g->px && ny == g->py)) continue;
             int v = dist_map[ny][nx];
             if (v >= 9999) continue;
@@ -649,7 +691,9 @@ static void spawn_far(Game *g) {      /* somewhere you can't see, away from you 
     if (g->n_mon >= MAX_MON - 4) return;
     for (int t = 0; t < 60; t++) {
         int x = rn2(MAP_W), y = rn2(MAP_H);
-        if (g->tile[y][x] != T_FLOOR || mon_at(g, x, y)) continue;
+        char t = g->tile[y][x];
+        if (g->dlvl == 0 ? ((t != T_GRASS && t != T_BRUSH) || (g->flags[y][x] & F_TOWN)) : t != T_FLOOR) continue;
+        if (mon_at(g, x, y)) continue;
         if (abs(x - g->px) + abs(y - g->py) < 10 || can_see_spot(g, x, y)) continue;
         spawn_monster(g, x, y, 0);
         return;
@@ -744,6 +788,12 @@ void game_input(Game *g, int cmd, int ch) {
         g->show_fullmap = 0; g->show_history = 0;
         if (cmd != CMD_QUIT) return;
     }
+    if (g->ui_mode == UI_TALK) {          /* a conversation takes every key, and no time */
+        g->n_msgs = 0; g->msg_cur = 0;
+        talk_key(g, ch);
+        after_action(g);
+        return;
+    }
     if (g->ui_mode != UI_NONE) {          /* a prompt or menu takes the raw key */
         g->n_msgs = 0; g->msg_cur = 0;
         items_ui_key(g, ch);
@@ -761,7 +811,8 @@ void game_input(Game *g, int cmd, int ch) {
     case CMD_TURN_R:   g->facing = (g->facing + 1) & 3; break;
     case CMD_FIGHT: {
         Monster *m = mon_at(g, g->px + DIR_DX[g->facing], g->py + DIR_DY[g->facing]);
-        if (m) { hero_attack(g, m); took = 1; }
+        if (m && m->npc) pline(g, "You can't bring yourself to strike %s.", npc_label(m->npc));
+        else if (m) { hero_attack(g, m); took = 1; }
         else { pline(g, "You swing at empty air."); took = 1; }
         break;
     }
@@ -774,6 +825,9 @@ void game_input(Game *g, int cmd, int ch) {
         char here = game_tile(g, g->px, g->py);
         if (floor_count(g, g->px, g->py) > 0) items_command(g, CMD_PICKUP);
         else if (here == T_DOWN || here == T_UP) took = use_stairs(g, here == T_DOWN);
+        else if (mon_at(g, g->px + DIR_DX[g->facing], g->py + DIR_DY[g->facing]) &&
+                 mon_at(g, g->px + DIR_DX[g->facing], g->py + DIR_DY[g->facing])->npc)
+            talk_start(g, mon_at(g, g->px + DIR_DX[g->facing], g->py + DIR_DY[g->facing]));
         else if (game_tile(g, g->px + DIR_DX[g->facing], g->py + DIR_DY[g->facing]) == T_DOOR_C)
             took = door_ahead(g, 1);
         else items_command(g, CMD_PICKUP);   /* "There is nothing here to pick up." */
@@ -791,6 +845,10 @@ void game_input(Game *g, int cmd, int ch) {
         items_command(g, cmd); break;      /* spends its own time */
     default: break;
     }
-    if (took) run_world(g);
+    if (took) {
+        run_world(g);
+        if (g->brush && g->state == STATE_PLAY && (cmd == CMD_FWD || cmd == CMD_BACK || cmd == CMD_STRAFE_L || cmd == CMD_STRAFE_R))
+            run_world(g);
+    }
     after_action(g);
 }

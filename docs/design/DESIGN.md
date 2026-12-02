@@ -102,7 +102,7 @@ Adaptations already known:
 2. Turn engine and combat.
 3. Items.
 4. Dungeon generation.
-5. Overworld.
+5. Overworld. First slice done in 0.5.0 (`docs/m5-overworld.md`).
 6. Deeper systems (spells, prayer, shops). Pets are dropped.
 7. Puzzles and special levels.
 8. Content, balance and endgame.

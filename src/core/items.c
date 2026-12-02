@@ -160,7 +160,7 @@ static int mergeable(const Obj *a, const Obj *b) {
            a->buc == b->buc && a->known == b->known && a->bknown == b->bknown && !a->eaten && !b->eaten;
 }
 /* puts o in the pack; returns the slot, or -1 if there's no room */
-static int inv_add(Game *g, const Obj *o) {
+int inv_add(Game *g, const Obj *o) {
     for (int i = 0; i < INV_MAX; i++)
         if (g->inv[i].type >= 0 && mergeable(&g->inv[i], o)) { g->inv[i].quan += o->quan; return i; }
     for (int i = 0; i < INV_MAX; i++)

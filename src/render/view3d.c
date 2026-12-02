@@ -26,13 +26,16 @@ static const Look LOOKS[THEME_COUNT] = {
 static Look TH = { 5, 2, 2, 1, 0 };
 
 int view3d_theme(const Game *g) {
+    if (g->dlvl == 0) return 1;            /* town walls are grey granite */
     if (g->dlvl <= 1) return 0;
     int t = (int)((g->dlvl - 1 + g->seed % THEME_COUNT) % THEME_COUNT);
     if (g->dlvl == 2 && t == 0) t = 1;
     return t;
 }
 
+static int OUT;   /* drawing the overworld */
 static float light_at(const Game *g, int cx, int cy, float z) {
+    if (OUT) return 1.0f / (1 + 0.0015f * z * z);      /* daylight, a little haze far off */
     int lit = (cx >= 0 && cy >= 0 && cx < MAP_W && cy < MAP_H) ? g->lit[cy][cx] : 0;
     if (lit) return 0.95f / (1 + 0.03f * z * z);
     float l = 1.1f / (1 + 0.1f * z + 0.3f * z * z);
@@ -41,6 +44,22 @@ static float light_at(const Game *g, int cx, int cy, float z) {
 static float fracf(float x) { return x - floorf(x); }
 
 /* ---- textures: return luminance 0..1 and set material ---- */
+static float house_tex(float u, float v, int mx, int my, uint8_t *mat) {
+    /* plaster between dark timbers, a small window in the upper half */
+    *mat = M_PLASTER;
+    float lum = 0.72f + 0.16f * (fbm(u * 8 + mx * 3, v * 8 + my * 5, 3) - 0.5f);
+    float br = fabsf((u < 0.5f ? u : 1 - u) * 2 - (v - 0.06f) / 0.44f);       /* knee braces */
+    int timber = u < 0.07f || u > 0.93f || v < 0.07f || v > 0.93f || fabsf(v - 0.5f) < 0.035f ||
+                 (v < 0.5f && br < 0.09f && (u < 0.32f || u > 0.68f));
+    int win = u > 0.36f && u < 0.64f && v > 0.6f && v < 0.84f && (mx + my) % 3 != 0;
+    if (timber) { *mat = M_WOOD; lum = 0.3f + 0.15f * (fbm(u * 3, v * 30 + mx, 2) - 0.5f); }
+    else if (win) {
+        *mat = M_IRON; lum = 0.12f;
+        if (fabsf(u - 0.5f) < 0.02f || fabsf(v - 0.72f) < 0.02f) { *mat = M_WOOD; lum = 0.35f; }
+        else if (u < 0.45f && v > 0.74f) lum = 0.35f;                           /* glint */
+    } else if (u > 0.33f && u < 0.67f && v > 0.57f && v < 0.87f) { *mat = M_WOOD; lum = 0.32f; }   /* frame */
+    return lum;
+}
 static float wall_tex(float u, float v, int mx, int my, char tile, uint8_t *mat, int *door_inner) {
     *mat = M_STONE; *door_inner = 0;
     float r = floorf(v * TH.rows), fv = v * TH.rows - r;
@@ -60,6 +79,7 @@ static float wall_tex(float u, float v, int mx, int my, char tile, uint8_t *mat,
         float m = fbm(u * 4 + mx * 7, v * 6 + my * 3, 3);
         if (m > 0.5f && v < 0.15f + 0.5f * (m - 0.5f) * 2) lum *= 0.62f;
     }
+    if (tile == T_HOUSE || (OUT && tile == T_DOOR_C)) lum = house_tex(u, v, mx, my, mat);
     if (tile == T_DOOR_C) {
         int inner = u > 0.16f && u < 0.84f && v < 0.84f;
         int frame = u > 0.12f && u < 0.88f && v < 0.88f && !inner;
@@ -76,7 +96,7 @@ static float wall_tex(float u, float v, int mx, int my, char tile, uint8_t *mat,
             if ((u - 0.72f) * (u - 0.72f) + (v - 0.42f) * (v - 0.42f) < 0.0012f) { lum = 0.95f; *mat = M_IRON; }
             if (v < 0.02f) lum = 0.05f;
         } else if (frame) {
-            lum = 0.42f + 0.2f * (fbm(u * 12, v * 12, 3) - 0.5f);
+            lum = 0.42f + 0.2f * (fbm(u * 12, v * 12, 3) - 0.5f); *mat = OUT ? M_WOOD : *mat;
         }
     }
     return lum;
@@ -110,6 +130,115 @@ static float ceil_tex(float wx, float wy, uint8_t *mat) {
     return lum * 0.75f;
 }
 
+/* ---- outdoors ---- */
+static int roadish(char t) { return t == T_ROAD || t == T_DOWN; }
+static float ground_tex(const Game *g, float wx, float wy, uint8_t *mat, uint32_t *oid) {
+    int cx = (int)floorf(wx), cy = (int)floorf(wy);
+    int inb = cx >= 0 && cy >= 0 && cx < MAP_W && cy < MAP_H;
+    char t = inb ? g->tile[cy][cx] : T_GRASS;
+    *oid = 1;
+    if (inb && (g->flags[cy][cx] & F_INDOOR)) {            /* plank floor under a roof */
+        *mat = M_WOOD;
+        float r = floorf(wy * 4), fv = wy * 4 - r;
+        float l = 0.5f + 0.12f * (hash3((int)r, (int)floorf(wx * 1.3f + r * 0.37f), 3) - 0.5f) + 0.15f * (fbm(wx * 20, wy * 3, 2) - 0.5f);
+        return fv < 0.08f ? 0.12f : l;
+    }
+    if (t == T_DOWN) return floor_tex(wx, wy, t, mat, oid);
+    if (t == T_WATER) {
+        *mat = M_WATER; *oid = 6;
+        float rip = sinf(wx * 4.5f + wy * 1.5f + fbm(wx * 1.5f, wy * 1.5f, 3) * 7);
+        float l = 0.5f + 0.18f * rip + 0.1f * (fbm(wx * 3, wy * 3, 2) - 0.5f);
+        if (rip > 0.93f && hash3((int)(wx * 9), (int)(wy * 9), 4) > 0.5f) l = 0.95f;   /* glints */
+        return l;
+    }
+    float fx = wx - cx, fy = wy - cy;
+    if (roadish(t)) {
+        /* dirt, ragged where it meets grass */
+        float edge = 0.08f + 0.1f * vnoise(wx * 6, wy * 6);
+        int grass = (!roadish(game_tile(g, cx - 1, cy)) && fx < edge) || (!roadish(game_tile(g, cx + 1, cy)) && fx > 1 - edge) ||
+                    (!roadish(game_tile(g, cx, cy - 1)) && fy < edge) || (!roadish(game_tile(g, cx, cy + 1)) && fy > 1 - edge);
+        if (!grass) {
+            *mat = M_DIRT;
+            float l = 0.55f + 0.2f * (fbm(wx * 4, wy * 4, 3) - 0.5f);
+            if (hash3((int)floorf(wx * 12), (int)floorf(wy * 12), 7) < 0.05f) l = 0.25f;   /* stones */
+            int ns = roadish(game_tile(g, cx, cy - 1)) || roadish(game_tile(g, cx, cy + 1));
+            float across = ns ? fx : fy, wob = 0.03f * sinf((ns ? wy : wx) * 3);
+            if (fabsf(across - 0.3f - wob) < 0.06f || fabsf(across - 0.7f - wob) < 0.06f) l -= 0.14f;   /* cart ruts */
+            return l;
+        }
+    }
+    *mat = M_GRASS;
+    float l = 0.56f + 0.22f * (fbm(wx * 2.5f, wy * 2.5f, 3) - 0.5f) + 0.22f * (hash3((int)floorf(wx * 18), (int)floorf(wy * 18), 5) - 0.5f);
+    if (t == T_BRUSH) {
+        *mat = M_LEAF;
+        l = 0.42f + 0.3f * (fbm(wx * 7, wy * 7, 3) - 0.5f);
+        if (vnoise(wx * 9, wy * 9) > 0.7f) l = 0.72f;          /* tufts */
+    }
+    return l;
+}
+#define SUN_A 2.5f   /* the sun hangs a little east of south */
+/* the skyline for one screen column: far mountain height, which way the slope faces, hill height */
+typedef struct { float ca, sa, mh, hh; int lit; } Skyline;
+static Skyline skyline(float a) {
+    Skyline k; k.ca = cosf(a); k.sa = sinf(a);
+    k.mh = 6 + 46 * (fbm(k.ca * 1.6f + 7, k.sa * 1.6f + 3, 4) - 0.25f);
+    float mh2 = 6 + 46 * (fbm(cosf(a + 0.02f) * 1.6f + 7, sinf(a + 0.02f) * 1.6f + 3, 4) - 0.25f);
+    k.lit = mh2 <= k.mh;
+    k.hh = 4 + 10 * fbm(k.ca * 3.5f + 2, k.sa * 3.5f + 9, 3);
+    return k;
+}
+static float sky_px(const Skyline *k, float a, float hgt, float cy, float f, uint8_t *mat, uint32_t *oid, float *z) {
+    float ca = k->ca, sa = k->sa, mh = k->mh, hh = k->hh;
+    if (hgt < hh) {
+        *mat = M_GRASS; *oid = 5; *z = 9e6f;
+        return 0.3f + 0.15f * (fbm(a * 20, hgt * 0.3f, 2) - 0.5f) + 0.15f * hgt / hh;
+    }
+    if (hgt < mh) {
+        *mat = M_MOUNT; *oid = 4; *z = 9e7f;
+        float l = 0.5f + (k->lit ? 0.12f : -0.14f) + 0.12f * (fbm(a * 30, hgt * 0.2f, 2) - 0.5f);
+        if (mh > 24 && hgt > mh - 4 - 4 * vnoise(a * 40, 1)) l = 0.97f;    /* snow on the high tops */
+        return l;
+    }
+    *z = 1e9f; *oid = 3; *mat = M_SKY;
+    float da = remainderf(a - SUN_A, 6.2831853f), sy = cy * 0.62f;
+    float dsx = da * f, dsy = hgt - sy, ds = sqrtf(dsx * dsx + dsy * dsy);
+    if (ds < 9) { *mat = M_LETTER0 + CLR_YELLOW; *oid = 7; return ds < 7.5f ? 0.97f : 0.75f; }
+    float t = hgt / cy;
+    float l = 0.82f - 0.45f * t;
+    float c = fbm(ca * 2.2f + hgt * 0.025f, sa * 2.2f - hgt * 0.015f, 4) + 0.15f * (fbm(a * 9, hgt * 0.12f, 2) - 0.5f);
+    if (c > 0.6f) l = 0.93f + (c > 0.66f ? 0.05f : 0);
+    else if (c > 0.56f) l = 0.74f;
+    return l;
+}
+/* a tree on square (tx,ty), seen at depth z with screen centre sxc */
+static void draw_tree(int tx, int ty, float z, float sxc, float f, float cy, int vw, uint32_t oid) {
+    float sc = 0.85f + 0.3f * hash3(tx, ty, 11);
+    float ph = f * 1.35f * sc / z, pw = f * 1.0f * sc / z;
+    float bot = cy + f * 0.5f / z;
+    int x0 = (int)floorf(sxc - pw / 2), x1 = (int)ceilf(sxc + pw / 2), y0 = (int)floorf(bot - ph);
+    float li = 1.0f / (1 + 0.0015f * z * z);
+    float sd = (float)(tx * 13 + ty * 7);
+    for (int y = y0 < 0 ? 0 : y0; y < VIEW_H && y < (int)bot; y++) {
+        float ly = (bot - (y + 0.5f)) / ph * 1.35f;              /* height above ground, 0..1.35 */
+        for (int x = x0 < 0 ? 0 : x0; x < vw && x <= x1; x++) {
+            if (z >= G_z[y][x]) continue;
+            float lx = (x + 0.5f - sxc) / pw;                      /* -0.5..0.5 */
+            float cr = (lx / 0.47f) * (lx / 0.47f) + ((ly - 0.88f) / 0.42f) * ((ly - 0.88f) / 0.42f);
+            float edge = 1 + 0.45f * (fbm(lx * 5 + sd, ly * 5, 3) - 0.5f);
+            uint8_t m; float l;
+            if (cr < edge) {
+                m = M_LEAF;
+                l = 0.55f + 0.35f * (fbm(lx * 8 + sd, ly * 8, 3) - 0.5f) - 0.35f * lx + 0.25f * (ly - 0.88f);
+                if (cr > edge - 0.12f) l -= 0.15f;
+            } else if (fabsf(lx + 0.02f * sinf(ly * 9)) < 0.07f - 0.03f * ly && ly < 0.7f) {
+                m = M_WOOD;
+                l = 0.38f + 0.15f * (vnoise(lx * 40, ly * 6 + sd) - 0.5f) - (lx > 0.02f ? 0.12f : 0);
+            } else continue;
+            G_lum[y][x] = l * li; G_mat[y][x] = m; G_z[y][x] = z; G_oid[y][x] = oid;
+        }
+    }
+}
+
 static float glyph_sample(char ch, float gx, float gy) {
     /* bilinear sample of the 5x8 glyph, for smooth outlines when scaled up */
     if (ch < 32 || ch > 126) return 0;
@@ -127,6 +256,7 @@ static float glyph_sample(char ch, float gx, float gy) {
 
 void view3d_draw(const Game *g, uint8_t fb[SCR_H][SCR_W], int vw) {
     TH = LOOKS[view3d_theme(g)];
+    OUT = g->dlvl == 0;
     const float f = vw >= 300 ? 125.0f : 105.0f;
     const float cx = vw / 2.0f, cy = VIEW_H / 2.0f;
     float fwx = DIR_DX[g->facing], fwy = DIR_DY[g->facing];
@@ -141,10 +271,11 @@ void view3d_draw(const Game *g, uint8_t fb[SCR_H][SCR_W], int vw) {
         int stx, sty; float sdx, sdy;
         if (rdx < 0) { stx = -1; sdx = (camx - mx) * ddx; } else { stx = 1; sdx = (mx + 1 - camx) * ddx; }
         if (rdy < 0) { sty = -1; sdy = (camy - my) * ddy; } else { sty = 1; sdy = (my + 1 - camy) * ddy; }
-        int side = 0; char t = T_WALL;
-        for (int k = 0; k < 64; k++) {
+        int side = 0, open = 0; char t = T_WALL;
+        for (int k = 0; k < 96; k++) {
             lastx = mx; lasty = my;
             if (sdx < sdy) { sdx += ddx; mx += stx; side = 0; } else { sdy += ddy; my += sty; side = 1; }
+            if (OUT && (mx < 0 || my < 0 || mx >= MAP_W || my >= MAP_H)) { open = 1; break; }   /* off to the horizon */
             t = game_tile(g, mx, my);
             if (game_blocks(t)) break;
         }
@@ -154,6 +285,9 @@ void view3d_draw(const Game *g, uint8_t fb[SCR_H][SCR_W], int vw) {
         float u = fracf(side == 0 ? hy : hx);
         if ((side == 0 && rdx > 0) || (side == 1 && rdy < 0)) u = 1 - u;
         float top = cy - f * 0.5f / pd, bot = cy + f * 0.5f / pd;
+        if (open) top = bot = cy;
+        float ang = g->facing * 1.5707963f + atanf(dx);
+        Skyline sk; if (OUT) sk = skyline(ang);
         float wl = light_at(g, lastx, lasty, pd);
         uint32_t woid = 1000u + (uint32_t)(mx * 64 + my * 4 + side);
         for (int y = 0; y < VIEW_H; y++) {
@@ -171,10 +305,38 @@ void view3d_draw(const Game *g, uint8_t fb[SCR_H][SCR_W], int vw) {
                 float wx = camx + z * rdx, wy = camy + z * rdy;
                 int cxl = (int)floorf(wx), cyl = (int)floorf(wy);
                 uint8_t m; uint32_t o = 2; float l;
-                if (isf) l = floor_tex(wx, wy, game_tile(g, cxl, cyl), &m, &o);
+                if (OUT && isf) l = ground_tex(g, wx, wy, &m, &o);
+                else if (OUT && !(cxl >= 0 && cyl >= 0 && cxl < MAP_W && cyl < MAP_H && (g->flags[cyl][cxl] & F_INDOOR))) {
+                    l = sky_px(&sk, ang, cy - sy, cy, f, &m, &o, &z);
+                    G_lum[y][x] = l; G_mat[y][x] = m; G_z[y][x] = z; G_oid[y][x] = o;
+                    continue;
+                }
+                else if (isf) l = floor_tex(wx, wy, game_tile(g, cxl, cyl), &m, &o);
                 else l = ceil_tex(wx, wy, &m);
                 G_lum[y][x] = l * light_at(g, cxl, cyl, z); G_mat[y][x] = m; G_z[y][x] = z; G_oid[y][x] = o;
             }
+        }
+    }
+
+    /* trees: far to near, before the letters (a letter is never inside a tree square) */
+    if (OUT) {
+        static int tq[MAP_W * MAP_H]; static float tz[MAP_W * MAP_H]; int ntr = 0;
+        for (int ty = 0; ty < MAP_H; ty++) for (int tx = 0; tx < MAP_W; tx++) {
+            if (g->tile[ty][tx] != T_TREE) continue;
+            float rx = tx + 0.5f - camx, ry = ty + 0.5f - camy;
+            float z = rx * fwx + ry * fwy, xx = rx * rgx + ry * rgy;
+            if (z < 0.3f || z > 30 || fabsf(xx) - 0.8f > z * cx / f) continue;
+            tq[ntr] = ty * MAP_W + tx; tz[ntr] = z; ntr++;
+        }
+        for (int a = 1; a < ntr; a++) {           /* insertion sort, far first */
+            int q = tq[a]; float zz = tz[a]; int b = a - 1;
+            while (b >= 0 && tz[b] < zz) { tq[b + 1] = tq[b]; tz[b + 1] = tz[b]; b--; }
+            tq[b + 1] = q; tz[b + 1] = zz;
+        }
+        for (int k = 0; k < ntr; k++) {
+            int tx = tq[k] % MAP_W, ty = tq[k] / MAP_W;
+            float rx = tx + 0.5f - camx, ry = ty + 0.5f - camy, xx = rx * rgx + ry * rgy;
+            draw_tree(tx, ty, tz[k], cx + f * xx / tz[k], f, cy, vw, 3000u + (uint32_t)tq[k]);
         }
     }
 

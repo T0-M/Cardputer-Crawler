@@ -32,6 +32,12 @@ static void drop_on(Game *x, int type, int px, int py) {
     Obj o; memset(&o, 0, sizeof o); o.type = (int16_t)type; o.quan = 1; o.corpsenm = -1;
     o.x = (int16_t)px; o.y = (int16_t)py; x->floor[x->n_floor++] = o;
 }
+static void key(Game *x, int cmd, int ch);
+/* generated games start on the overworld: walk onto the cistern stair and go down */
+static void to_dungeon(Game *x) {
+    for (int y = 0; y < MAP_H; y++) for (int xx = 0; xx < MAP_W; xx++) if (x->tile[y][xx] == T_DOWN) { x->px = xx; x->py = y; }
+    key(x, CMD_DOWN, '>');
+}
 static int msgs_contain(const Game *x, const char *s) {
     for (int i = 0; i < x->n_msgs; i++) if (strstr(x->msgs[i], s)) return 1;
     return 0;
@@ -258,7 +264,7 @@ int main(void) {
     game_test_map = 0;
     { int ok_stairs = 0, ok_conn = 0, n = 60, monsters = 0, objects = 0, secrets = 0, locked = 0, border_bad = 0, mon_bad = 0;
       for (int sd = 1; sd <= n; sd++) {
-        game_init(&g, (uint64_t)sd);
+        game_init(&g, (uint64_t)sd); to_dungeon(&g);
         int up = 0, down = 0, dx = -1, dy = -1;
         for (int y = 0; y < MAP_H; y++) for (int x = 0; x < MAP_W; x++) {
             up += g.tile[y][x] == T_UP; down += g.tile[y][x] == T_DOWN;
@@ -283,9 +289,9 @@ int main(void) {
       CHECK(ok_stairs == n && ok_conn == n && border_bad == 0 && mon_bad == 0);
       CHECK(monsters > n / 2 && objects > n && secrets > 0 && locked > 0); }
     /* the same seed builds the same level */
-    game_init(&g, 42); game_init(&h, 42); CHECK(!memcmp(g.tile, h.tile, sizeof g.tile));
+    game_init(&g, 42); to_dungeon(&g); game_init(&h, 42); to_dungeon(&h); CHECK(!memcmp(g.tile, h.tile, sizeof g.tile));
     /* deeper levels: going down keeps each level, and monsters get tougher */
-    game_init(&g, 5);
+    game_init(&g, 5); to_dungeon(&g);
     { int maxlvl = 0;
       for (int lv = 2; lv <= MAX_LEV; lv++) {
         for (int y = 0; y < MAP_H; y++) for (int x = 0; x < MAP_W; x++) if (g.tile[y][x] == T_DOWN) { g.px = x; g.py = y; }
@@ -305,9 +311,55 @@ int main(void) {
       for (int y = 0; y < MAP_H; y++) for (int x = 0; x < MAP_W; x++) if (g.tile[y][x] == T_UP) { g.px = x; g.py = y; }
       key(&g, CMD_UP, '<'); CHECK(!memcmp(before, g.tile, sizeof before)); }
     /* new monsters turn up over time (about 1 in 70 turns) */
-    game_init(&g, 9); g.n_mon = 0; g.hp = 999; g.hpmax = 999;
+    game_init(&g, 9); to_dungeon(&g); g.n_mon = 0; g.hp = 999; g.hpmax = 999;
     for (int i = 0; i < 400 && g.state == STATE_PLAY; i++) { key(&g, CMD_WAIT, '.'); g.uhunger = 900; g.hp = 999; }
     { int alive = 0; for (int i = 0; i < g.n_mon; i++) alive += g.mon[i].alive; CHECK(g.n_mon >= 2); (void)alive; }
+    /* ===== Milestone 5: the overworld ===== */
+    game_init(&g, 3);
+    CHECK(g.dlvl == 0 && g.tile[g.py][g.px] == T_ROAD && game_place(&g) != NULL);
+    { int npcs = 0; for (int i = 0; i < g.n_mon; i++) npcs += g.mon[i].alive && g.mon[i].npc; CHECK(npcs == 4); }
+    /* the cistern stair goes down to level 1, and level 1's up stair comes back to it */
+    { int sx = 0, sy = 0;
+      for (int y = 0; y < MAP_H; y++) for (int x = 0; x < MAP_W; x++) if (g.tile[y][x] == T_DOWN) { sx = x; sy = y; }
+      to_dungeon(&g); CHECK(g.dlvl == 1 && g.tile[g.py][g.px] == T_UP);
+      g.n_mon = 0; key(&g, CMD_USE, 13);
+      CHECK(g.dlvl == 0 && g.px == sx && g.py == sy && msgs_contain(&g, "daylight")); }
+    /* trees and water stop you; brush costs two turns a step */
+    game_init(&g, 3);
+    for (int i = 0; i < g.n_mon; i++) if (!g.mon[i].npc) g.mon[i].alive = 0;
+    g.px = 2; g.py = 16; g.facing = DIR_E;  /* brush at (2,16)? set it up by hand */
+    g.tile[16][3] = T_BRUSH; g.tile[16][4] = T_TREE; g.tile[16][2] = T_GRASS;
+    { long t0 = g.turn; key(&g, CMD_FWD, 0); CHECK(g.px == 3 && g.turn - t0 == 2 && msgs_contain(&g, "brush")); }
+    { long t0 = g.turn; key(&g, CMD_FWD, 0); CHECK(g.px == 3 && g.turn == t0 && msgs_contain(&g, "trees")); }
+    g.tile[15][3] = T_WATER; g.facing = DIR_N;
+    { key(&g, CMD_FWD, 0); CHECK(g.py == 16 && msgs_contain(&g, "swim")); }
+    /* talking: walk into townsfolk, ask by keyword, Tab completes, buy food, leave */
+    game_init(&g, 3);
+    { Monster *m = NULL;
+      for (int i = 0; i < g.n_mon; i++) if (g.mon[i].npc == 1) m = &g.mon[i];   /* Marta at the inn */
+      CHECK(m != NULL);
+      g.px = m->x; g.py = m->y + 1; g.facing = DIR_N;
+      long t0 = g.turn;
+      key(&g, CMD_FWD, 0);
+      CHECK(g.ui_mode == UI_TALK && g.turn == t0 && g.px == m->x && strstr(npc_name(&g), "Marta"));
+      const char *w[12]; CHECK(npc_topics(&g, w, 12) == 4);                    /* name job bye + mark */
+      key(&g, CMD_NONE, 'j'); key(&g, CMD_NONE, 9); CHECK(!strcmp(g.talk_in, "job"));
+      key(&g, CMD_NONE, 13); CHECK(strstr(g.talk_reply, "bread") && npc_topics(&g, w, 12) == 5);
+      const char *bw = "bread"; for (const char *p = bw; *p; p++) key(&g, CMD_NONE, *p);
+      key(&g, CMD_NONE, 13);
+      int gold0 = g.gold, food0 = 0, food1 = 0;
+      for (int i = 0; i < INV_MAX; i++) if (g.inv[i].type == O_FOOD_RATION) food0 += g.inv[i].quan;
+      key(&g, CMD_NONE, 'b'); key(&g, CMD_NONE, 'u'); key(&g, CMD_NONE, 'y'); key(&g, CMD_NONE, 13);
+      for (int i = 0; i < INV_MAX; i++) if (g.inv[i].type == O_FOOD_RATION) food1 += g.inv[i].quan;
+      CHECK(g.gold == gold0 - 8 && food1 == food0 + 1);
+      key(&g, CMD_NONE, 'z'); key(&g, CMD_NONE, 'z'); key(&g, CMD_NONE, 'z'); key(&g, CMD_NONE, 13);
+      CHECK(g.ui_mode == UI_TALK && strstr(g.talk_reply, "Couldn't"));
+      key(&g, CMD_NONE, 'w'); key(&g, CMD_NONE, 8); CHECK(g.talk_in[0] == 0);
+      key(&g, CMD_NONE, 'b'); key(&g, CMD_NONE, 'y'); key(&g, CMD_NONE, 'e'); key(&g, CMD_NONE, 13);
+      CHECK(g.ui_mode == UI_NONE && msgs_contain(&g, "jackals"));
+      key(&g, CMD_FIGHT, 'F'); CHECK(g.turn == t0 && msgs_contain(&g, "strike") && m->alive);
+      key(&g, CMD_USE, 13); CHECK(g.ui_mode == UI_TALK);
+      key(&g, CMD_NONE, 27); CHECK(g.ui_mode == UI_NONE); }
     game_test_map = 1;
     /* searching finds a hidden door next to you */
     game_init(&g, 1); quiet(&g);

@@ -40,3 +40,8 @@ Log of design decisions: date, decision, reason. Newest at the bottom.
 | 2026-12-02 | **Enter also takes the stairs.** Order: pick up what's here, then stairs, then the door ahead | admin asked. Items stay first so nothing on the stairs gets left behind |
 | 2026-12-02 | **Gravestone redrawn**: flat pale face (no dither) behind dark text, double-size RIP, fewer lines | admin: "The grave text is hard to read" |
 | 2026-12-02 | **Four level looks** (sandstone, granite, mossy, brick), chosen from seed and depth; level 1 is always sandstone and neighbouring levels differ. Colours blended a quarter back to sandstone | admin asked for "some small variation in the visuals of the dungeons" |
+| 2026-12-02 | Milestone 5 first slice: **start on the overworld** (dlvl 0) outside Fenwold; the dungeon begins at the old cistern; level 1's up stairs lead back out | admin: "when are we implementing the outside world?" |
+| 2026-12-02 | Overworld stays **always daylight** | Follows the 2026-12-01 decision to drop night, even though the brief's Milestone 5 line still mentions day/night |
+| 2026-12-02 | **Conversation is free** (no game time); walk into townsfolk or press Enter to talk; townsfolk can't be attacked | Ultima-style keyword talk without risk from wandering monsters mid-sentence |
+| 2026-12-02 | **Brush costs two turns a step**; trees and the river block movement but not sight | "Travel costs time and food" from the design, kept simple |
+| 2026-12-02 | Enter order becomes: pick up, stairs, talk, door | Talking slots in before doors; doors and people never share a square |

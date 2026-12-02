@@ -4,7 +4,8 @@
 #include <stdint.h>
 enum { PAL_INK, PAL_TXT, PAL_DIM, PAL_RED, PAL_GOLD, PAL_WHITE, PAL_MAPINK, PAL_REDINK,
        PAL_DOOR, PAL_BLUEINK, PAL_PARCH0 /* ..PAL_PARCH0+4 */ };
-enum { M_STONE, M_FLOOR, M_CEIL, M_WOOD, M_IRON, M_LETTER0 /* + CLR_* */, M_COUNT = M_LETTER0 + 7 };
+enum { M_STONE, M_FLOOR, M_CEIL, M_WOOD, M_IRON, M_LETTER0 /* + CLR_* */,
+       M_SKY = M_LETTER0 + 7, M_GRASS, M_DIRT, M_WATER, M_LEAF, M_PLASTER, M_MOUNT, M_COUNT };
 #define RAMP_BASE 32
 static inline uint8_t pal_ramp(int mat, int step) { return (uint8_t)(RAMP_BASE + mat * 5 + step); }
 void palette_build(uint32_t pal[256]);

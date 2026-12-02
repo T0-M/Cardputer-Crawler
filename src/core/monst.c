@@ -29,6 +29,8 @@ const Species SPECIES[SP_COUNT] = {
     [SP_WOLF]        = M("wolf",         'd', CLR_BROWN,   5, 12,  4, 2, 4, 0,                    "bites",  500, 250, 0, 2, GRP_SMALL, 0,0, 0,0),
     [SP_GNOME_KING]  = M("gnome king",   'G', CLR_MAGENTA, 5, 10, 10, 2, 6, MF_DOORS | MF_WEAPON, "hits",   750, 150, 0, 1, GRP_NONE,  0,0, 0,0),
     [SP_CAVE_SPIDER] = M("cave spider",  's', CLR_GREY,    1, 12,  3, 1, 2, 0,                    "bites",   50,  50, 1, 2, GRP_LARGE, 0,0, 0,0),
+    /* townsfolk: never generated at random, never hostile (see talk.c) */
+    [SP_VILLAGER]    = M("villager",     '@', CLR_GREY,    0, 12, 10, 1, 2, MF_DOORS,             "hits",     0,   0, 0, 0, GRP_NONE,  0,0, 0,0),
 };
 /* experience for a kill (exper.c: experience, simplified): 1 + level^2, +3/+5 for speed
    over 12/18, +5 for a weapon attack, +level for each extra attack */

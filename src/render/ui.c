@@ -6,6 +6,7 @@
 #include "font5x8.h"
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include <math.h>
 #include <stdlib.h>
 
@@ -85,6 +86,7 @@ static void map_arrow(uint8_t fb[SCR_H][SCR_W], int x, int y, int cw, int ch, in
 
 /* draws the remembered map in parchment-and-ink style. Cell (mx,my) goes to
    (ox + (mx-mx0)*cw, oy + (my-my0)*ch); only cells inside the clip box are drawn. */
+static int wallish(char t) { return game_blocks(t) && t != T_DOOR_C; }
 static void draw_map(const Game *g, uint8_t fb[SCR_H][SCR_W], int ox, int oy, int cw, int ch,
                      int mx0, int my0, int ncols, int nrows, int cx0, int cy0, int cx1, int cy1) {
     for (int pass = 0; pass < 3; pass++)
@@ -95,25 +97,37 @@ static void draw_map(const Game *g, uint8_t fb[SCR_H][SCR_W], int ox, int oy, in
         if (x < cx0 || y < cy0 || x + cw > cx1 || y + ch > cy1) continue;
         char t = g->tile[my][mx];
         if (pass == 0) {
-            if (t == T_WALL) {
+            if (wallish(t)) {
                 int nb = 0;
                 for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++)
-                    if (!game_blocks(game_tile(g, mx + dx, my + dy)) || game_tile(g, mx + dx, my + dy) == T_DOOR_C) nb = 1;
+                    if (!wallish(game_tile(g, mx + dx, my + dy))) nb = 1;
                 if (nb) for (int k = 0; k < cw + ch; k += 3) {
                     int ax = x + (k < ch ? 0 : k - ch), ay = y + (k < ch ? k : ch - 1);
                     int bx = x + (k < cw ? k : cw - 1), by = y + (k < cw ? 0 : k - cw);
                     line(fb, ax, ay, bx, by, PAL_PARCH0 + 0);
                 }
-            } else rect(fb, x, y, x + cw - 1, y + ch - 1, PAL_PARCH0 + 4);
-        } else if (pass == 1 && t != T_WALL) {
-            if (game_tile(g, mx, my - 1) == T_WALL) line(fb, x, y, x + cw - 1, y, PAL_MAPINK);
-            if (game_tile(g, mx, my + 1) == T_WALL) line(fb, x, y + ch - 1, x + cw - 1, y + ch - 1, PAL_MAPINK);
-            if (game_tile(g, mx - 1, my) == T_WALL) line(fb, x, y, x, y + ch - 1, PAL_MAPINK);
-            if (game_tile(g, mx + 1, my) == T_WALL) line(fb, x + cw - 1, y, x + cw - 1, y + ch - 1, PAL_MAPINK);
+            } else if (t == T_ROAD) rect(fb, x, y, x + cw - 1, y + ch - 1, PAL_PARCH0 + 2);
+            else if (t == T_GRASS || t == T_BRUSH || t == T_TREE) rect(fb, x, y, x + cw - 1, y + ch - 1, PAL_PARCH0 + 3);
+            else rect(fb, x, y, x + cw - 1, y + ch - 1, PAL_PARCH0 + 4);
+        } else if (pass == 1 && !wallish(t)) {
+            if (wallish(game_tile(g, mx, my - 1))) line(fb, x, y, x + cw - 1, y, PAL_MAPINK);
+            if (wallish(game_tile(g, mx, my + 1))) line(fb, x, y + ch - 1, x + cw - 1, y + ch - 1, PAL_MAPINK);
+            if (wallish(game_tile(g, mx - 1, my))) line(fb, x, y, x, y + ch - 1, PAL_MAPINK);
+            if (wallish(game_tile(g, mx + 1, my))) line(fb, x + cw - 1, y, x + cw - 1, y + ch - 1, PAL_MAPINK);
             if (t == T_DOOR_C) rect(fb, x + 1, y + 1, x + cw - 2, y + ch - 2, PAL_DOOR);
             if (t == T_DOOR_O) { rect(fb, x, y, x + 1, y + ch - 1, PAL_DOOR); }
             if (t == T_DOWN || t == T_UP)
                 for (int k = 0; k < 3; k++) line(fb, x + 1 + k * (cw - 2) / 3, y + 1 + k * (ch - 2) / 3, x + cw - 2, y + 1 + k * (ch - 2) / 3, PAL_MAPINK);
+            if (t == T_TREE) {                   /* a little round crown on a stalk */
+                int c = x + cw / 2, r = cw / 2 - 1 < 1 ? 1 : cw / 2 - 1;
+                for (int yy = -r; yy <= r; yy++) for (int xx = -r; xx <= r; xx++)
+                    if (xx * xx + yy * yy <= r * r) put(fb, c + xx, y + 1 + r + yy, (xx * xx + yy * yy >= (r - 1) * (r - 1)) ? PAL_MAPINK : PAL_PARCH0 + 1);
+                line(fb, c, y + 2 * r + 1, c, y + ch - 1, PAL_MAPINK);
+            }
+            if (t == T_BRUSH) { put(fb, x + 1, y + ch - 2, PAL_MAPINK); put(fb, x + cw / 2, y + ch / 2, PAL_MAPINK); put(fb, x + cw - 2, y + 1, PAL_MAPINK); }
+            if (t == T_WATER)
+                for (int yy = y + 1; yy < y + ch; yy += 3) for (int xx = x; xx < x + cw; xx++)
+                    put(fb, xx, yy + ((xx >> 1) & 1), PAL_BLUEINK);
         } else if (pass == 2) {
             Thing e;
             int dist = abs(mx - g->px) + abs(my - g->py);
@@ -124,6 +138,43 @@ static void draw_map(const Game *g, uint8_t fb[SCR_H][SCR_W], int ox, int oy, in
             if (mx == g->px && my == g->py) map_arrow(fb, x, y, cw, ch, g->facing);
         }
     }
+}
+
+/* the conversation panel: who, what they said (topics in gold), what you know, your question */
+static void draw_talk(const Game *g, uint8_t fb[SCR_H][SCR_W]) {
+    const int y0 = 96;
+    rect(fb, 0, 0, SCR_W - 1, 9, PAL_INK);
+    text(fb, 2, 1, npc_name(g), PAL_GOLD);
+    rect(fb, 0, y0, SCR_W - 1, SCR_H - 1, PAL_INK);
+    for (int x = 0; x < SCR_W; x++) put(fb, x, y0, PAL_DIM);
+    /* word-wrap the reply at 62 columns, braces switch to gold and are not shown */
+    const char *p = g->talk_reply; int line = 0, gold = 0;
+    while (*p && line < 4) {
+        int col = 0, last_sp = -1; const char *q = p, *brk = NULL;
+        while (*q && col < 62) { if (*q == ' ') { last_sp = col; brk = q; } if (*q != '{' && *q != '}') col++; q++; }
+        const char *end = (*q && brk && last_sp > 0) ? brk : q;
+        int x = 4;
+        for (const char *c = p; c < end; c++) {
+            if (*c == '{') { gold = 1; continue; }
+            if (*c == '}') { gold = 0; continue; }
+            char s1[2] = { *c, 0 }; x = text(fb, x, y0 + 3 + line * 9, s1, gold ? PAL_GOLD : PAL_TXT);
+        }
+        p = end; while (*p == ' ') p++;
+        line++;
+    }
+    const char *w[12]; int n = npc_topics(g, w, 12);
+    int x = text(fb, 4, y0 + 40, "Known:", PAL_DIM);
+    for (int i = 0; i < n && x < SCR_W - 20; i++) {
+        char up[24]; int k = 0;
+        for (; w[i][k] && k < 23; k++) up[k] = (char)(w[i][k] >= 'a' && w[i][k] <= 'z' ? w[i][k] - 32 : w[i][k]);
+        up[k] = 0;
+        int fresh = 0;                                         /* just mentioned: gold */
+        for (const char *r = g->talk_reply; (r = strchr(r, '{')) != NULL; r++) if (!strncasecmp(r + 1, w[i], strlen(w[i]))) fresh = 1;
+        x = text(fb, x + 5, y0 + 40, up, fresh ? PAL_GOLD : PAL_TXT);
+    }
+    char buf[48]; snprintf(buf, sizeof buf, "Ask about: %s_", g->talk_in);
+    text(fb, 4, y0 + 52, buf, PAL_WHITE);
+    text(fb, 4, y0 + 63, "Type a word + Enter. Tab completes. Esc leaves.", PAL_DIM);
 }
 
 static void draw_alerts(const Game *g, uint8_t fb[SCR_H][SCR_W], int vw) {
@@ -265,7 +316,8 @@ void render_frame(const Game *g, uint8_t fb[SCR_H][SCR_W]) {
             if (e2 < e) e = e2;
             if (e < 4 && hash3(x, y, 9) < (4 - e) / 4.0f) fb[y][x] = PAL_PARCH0;
         }
-        snprintf(buf, sizeof buf, "Dlvl %d", g->dlvl);
+        if (game_place(g)) snprintf(buf, sizeof buf, "%s", game_place(g));
+        else snprintf(buf, sizeof buf, "Dlvl %d", g->dlvl);
         text(fb, 6, 3, buf, PAL_MAPINK);
         text(fb, SCR_W - 12, 3, "N", PAL_REDINK);
         draw_map(g, fb, (SCR_W - MAP_W * (288 / MAP_W)) / 2, 14, 288 / MAP_W, 7, 0, 0, MAP_W, MAP_H, 0, 0, SCR_W, 160);
@@ -289,6 +341,7 @@ void render_frame(const Game *g, uint8_t fb[SCR_H][SCR_W]) {
     draw_alerts(g, fb, vw);
     rect(fb, 0, 0, SCR_W - 1, 9, PAL_INK);
     if (g->ui_mode == UI_MENU) draw_menu(g, fb);
+    if (g->ui_mode == UI_TALK) { draw_talk(g, fb); return; }
     char page[128]; game_msg_page(g, page, sizeof page);
     text(fb, 2, 1, page, PAL_TXT);
     if (g->ui_mode == UI_PROMPT) {          /* the question sits on its own strip under the messages */
@@ -302,7 +355,8 @@ void render_frame(const Game *g, uint8_t fb[SCR_H][SCR_W]) {
     int x = text(fb, 2, 151, buf, hpc);
     snprintf(buf, sizeof buf, " Pw:%d(%d) AC:%d XL:%d $:%d T:%ld", g->pw, g->pwmax, g->ac, g->xl, g->gold, g->turn);
     text(fb, x, 151, buf, PAL_TXT);
-    snprintf(buf, sizeof buf, "Dlvl:%d  Exp:%d/%ld", g->dlvl, g->exp, newuexp(g->xl));
+    if (game_place(g)) snprintf(buf, sizeof buf, "%s  Exp:%d/%ld", game_place(g), g->exp, newuexp(g->xl));
+    else snprintf(buf, sizeof buf, "Dlvl:%d  Exp:%d/%ld", g->dlvl, g->exp, newuexp(g->xl));
     x = text(fb, 2, 161, buf, PAL_TXT);
     /* conditions, NetHack-style, on the right of the second line */
     const char *cond[5]; uint8_t cc[5]; int nc = 0;

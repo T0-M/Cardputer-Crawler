@@ -22,6 +22,14 @@
 #define T_DOOR_O '\''
 #define T_DOWN   '>'
 #define T_UP     '<'
+/* the overworld (dlvl 0) */
+#define T_GRASS  '"'
+#define T_ROAD   '='
+#define T_BRUSH  ';'     /* passable, but slow going */
+#define T_TREE   'T'     /* see past, can't walk through */
+#define T_WATER  '~'
+#define T_TWALL  'W'     /* town and ruin walls */
+#define T_HOUSE  'H'     /* timber-framed house walls */
 
 enum { DIR_N, DIR_E, DIR_S, DIR_W };
 extern const int DIR_DX[4], DIR_DY[4];
@@ -31,6 +39,7 @@ enum { CLR_BROWN, CLR_RED, CLR_BLUE, CLR_GREEN, CLR_GREY, CLR_YELLOW, CLR_MAGENT
 typedef struct {
     int sp, x, y, hp, hpmax, movement, facing;
     uint8_t asleep, flee, alive, track;   /* track: has seen the hero and is hunting */
+    uint8_t npc;                          /* townsfolk: NPC table index + 1, never hostile */
 } Monster;
 /* something drawable on a square: used by the renderer and the maps */
 typedef struct { char glyph; uint8_t colour, is_monster; int x, y; } Thing;
@@ -42,12 +51,14 @@ enum { CMD_NONE, CMD_FWD, CMD_BACK, CMD_STRAFE_L, CMD_STRAFE_R, CMD_TURN_L, CMD_
        CMD_TAKEOFF, CMD_LOOKHERE, CMD_DISCO, CMD_UP, CMD_DOWN, CMD_KICK, CMD_SEARCH,
        CMD_USE /* Enter: pick up if anything is here, else take the stairs, else open the door ahead */ };
 /* per-square flags beside the visible tile */
-enum { F_LOCKED = 1, F_SDOOR = 2, F_SCORR = 4, F_NODOOR = 8, F_ROOM = 16, F_BROKEN = 32 };
+enum { F_LOCKED = 1, F_SDOOR = 2, F_SCORR = 4, F_NODOOR = 8, F_ROOM = 16, F_BROKEN = 32,
+       F_INDOOR = 64 /* overworld: under a roof */, F_TOWN = 128 /* overworld: inside the walls */ };
 
 enum { STATE_PLAY, STATE_DEAD };
 enum { UHS_SATIATED, UHS_NOT_HUNGRY, UHS_HUNGRY, UHS_WEAK, UHS_FAINTING };
 /* what the next key goes to */
-enum { UI_NONE, UI_PROMPT, UI_MENU };
+enum { UI_NONE, UI_PROMPT, UI_MENU, UI_TALK };
+#define TALK_IN 16
 /* menu kinds: a plain list, or one where a letter picks an item for ui_act */
 enum { MENU_LIST, MENU_PICK, MENU_PICKUP };
 /* actions that take an item */
@@ -85,6 +96,12 @@ typedef struct {
     char ui_prompt[128];
     char menu_title[MSG_LEN];
     char menu_line[MENU_MAX][MSG_LEN]; char menu_key[MENU_MAX]; int menu_n;
+    /* conversation (UI_TALK): who, their last reply, what you are typing, topics you know */
+    int talk_mon;                    /* mon[] index */
+    char talk_reply[320];
+    char talk_in[TALK_IN + 1];
+    uint32_t talk_known[8];          /* per NPC, a bit per topic */
+    int brush;                       /* standing in brush: the next step costs double */
     long turn;
     uint64_t seed;
     int state;
@@ -107,7 +124,12 @@ void game_command(Game *g, int cmd);
 /* cmd from the keymap plus the raw character, which prompts and menus use (27 Esc, 13 Enter) */
 void game_input(Game *g, int cmd, int ch);
 char game_tile(const Game *g, int x, int y);
-int  game_blocks(char t);
+int  game_blocks(char t);   /* stops sight: walls, closed doors */
+int  game_solid(char t);    /* stops movement: walls, closed doors, trees, water */
+const char *game_place(const Game *g);   /* "Fenwold Moor", or NULL in the dungeon */
+/* talk.c, for the renderer */
+const char *npc_name(const Game *g);     /* the NPC you are talking to: "Brother Aldous, keeper of the shrine" */
+int  npc_topics(const Game *g, const char **words, int max);   /* the topics you know, in order */
 int  game_thing_at(const Game *g, int x, int y, Thing *out);   /* monster before item */
 int  game_things(const Game *g, Thing *out, int max);
 void game_update_vision(Game *g);

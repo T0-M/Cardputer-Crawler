@@ -34,7 +34,7 @@ int plat_getkey(void) {
             case SDLK_LEFT: return (e.key.keysym.mod & KMOD_SHIFT) ? KEY_S_LEFT : KEY_LEFT;
             case SDLK_RIGHT: return (e.key.keysym.mod & KMOD_SHIFT) ? KEY_S_RIGHT : KEY_RIGHT;
             case SDLK_TAB: return KEY_TAB;   case SDLK_ESCAPE: return KEY_ESC;
-            case SDLK_RETURN: return KEY_ENTER;
+            case SDLK_RETURN: return KEY_ENTER;  case SDLK_BACKSPACE: return 8;
             default: break;
             }
         }
