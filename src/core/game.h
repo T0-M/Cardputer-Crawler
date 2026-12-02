@@ -40,7 +40,7 @@ enum { CMD_NONE, CMD_FWD, CMD_BACK, CMD_STRAFE_L, CMD_STRAFE_R, CMD_TURN_L, CMD_
        CMD_HISTORY, CMD_QUIT, CMD_ANYKEY,
        CMD_INV, CMD_PICKUP, CMD_DROP, CMD_EAT, CMD_QUAFF, CMD_READ, CMD_WIELD, CMD_WEAR,
        CMD_TAKEOFF, CMD_LOOKHERE, CMD_DISCO, CMD_UP, CMD_DOWN, CMD_KICK, CMD_SEARCH,
-       CMD_USE /* Enter: pick up if anything is here, else open the door ahead */ };
+       CMD_USE /* Enter: pick up if anything is here, else take the stairs, else open the door ahead */ };
 /* per-square flags beside the visible tile */
 enum { F_LOCKED = 1, F_SDOOR = 2, F_SCORR = 4, F_NODOOR = 8, F_ROOM = 16, F_BROKEN = 32 };
 

@@ -1,16 +1,19 @@
-# Installing on the CardputerZero (v0.4.1)
+# Installing on the CardputerZero (v0.4.2)
 
 1. Copy the arm64 .deb to the device and install it (it replaces earlier versions):
    ```sh
-   scp cardputer-crawler_0.4.1_arm64.deb pi@<device-ip>:/tmp/
-   ssh pi@<device-ip> "sudo apt install /tmp/cardputer-crawler_0.4.1_arm64.deb"
+   scp cardputer-crawler_0.4.2_arm64.deb pi@<device-ip>:/tmp/
+   ssh pi@<device-ip> "sudo apt install /tmp/cardputer-crawler_0.4.2_arm64.deb"
    ```
 2. A **Crawler** card with a stone-archway icon appears in the launcher within a few seconds. Select it and press Enter.
    If it doesn't show up, run `systemctl --user restart APPLaunch.service` on the device.
 3. Keys: **Fn+F** forward, **Fn+X** back, **Fn+Z / Fn+C** turn, Shift+Fn+Z/C (or `[` `]`) strafe.
-   NetHack keys for the rest: `,` pick up, Enter picks up or opens the door ahead, `d` drop, `i` inventory, `e` eat, `q` drink, `r` read, `w` wield, `W` wear, `T` take off,
+   NetHack keys for the rest: `,` pick up, Enter picks up, takes the stairs or opens the door ahead, `d` drop, `i` inventory, `e` eat, `q` drink, `r` read, `w` wield, `W` wear, `T` take off,
    `<` `>` stairs, `:` look here, `;` look ahead, `.` rest, `s` search, `k` kick, `F` fight, `o` `c` doors, `\` discoveries, `h` log, `Tab` minimap, `M` map.
    `S` (Shift+s) quits back to the launcher. Holding Esc for about 3 seconds also closes it (that's the launcher's own exit).
+
+## New in 0.4.2
+- Enter takes the stairs you're standing on, up or down. Enter does the first of these that applies: pick up what's on your square, take the stairs, open the door you face.
 
 ## New in 0.4.1
 - Hit animations: a blood slash cuts across a monster when you hit it, and blood splashes over the view when you are hit. Each lasts about a fifth of a second.

@@ -37,3 +37,4 @@ Log of design decisions: date, decision, reason. Newest at the bottom.
 | 2026-12-02 | Monsters that haven't seen you **wander**; once they do, they track you | Stops new arrivals from beelining across the level |
 | 2026-12-02 | **Hit animations**: blood slash on a monster you hit, blood splotch over the view when hit; 4 frames of 55 ms each, drawn over one rendered frame | admin asked. Overlays keep it cheap on the CM0; a killed monster stays visible during its slash |
 | 2026-12-02 | **Enter is a context key**: pick up if anything is on your square, otherwise open the closed door you face | admin asked. Items first because the door will still be there; a second Enter opens it. No prompt, so it stays one key |
+| 2026-12-02 | **Enter also takes the stairs.** Order: pick up what's here, then stairs, then the door ahead | admin asked. Items stay first so nothing on the stairs gets left behind |

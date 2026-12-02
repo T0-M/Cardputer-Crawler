@@ -44,7 +44,7 @@ Movement uses the CardputerZero's printed arrows (**Fn + F X Z C**, or the arrow
 | `o` / `c` | open / close the door ahead | | `h` | message history |
 | `Tab` | toggle minimap | | `M` | full map |
 | `S` | quit | | Esc | cancel a prompt or menu |
-| Enter | pick up; if nothing is here, open the door ahead | | | |
+| Enter | pick up if anything is here, else take the stairs, else open the door ahead | | | |
 
 Item prompts take the item's letter. `?` lists the items that fit and `*` lists everything. Stepping forward into a monster attacks it. You can only attack what you face: strafing or backing into a monster costs nothing and tells you to turn.
 

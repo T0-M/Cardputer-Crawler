@@ -770,12 +770,15 @@ void game_input(Game *g, int cmd, int ch) {
     case CMD_WAIT:     took = 1; break;
     case CMD_SEARCH:   took = search(g); break;
     case CMD_KICK:     took = kick(g); break;
-    case CMD_USE:      /* items under you come first; the door will still be there */
-        if (floor_count(g, g->px, g->py) == 0 &&
-            game_tile(g, g->px + DIR_DX[g->facing], g->py + DIR_DY[g->facing]) == T_DOOR_C)
+    case CMD_USE: {    /* Enter: items under you first, then stairs, then the door ahead */
+        char here = game_tile(g, g->px, g->py);
+        if (floor_count(g, g->px, g->py) > 0) items_command(g, CMD_PICKUP);
+        else if (here == T_DOWN || here == T_UP) took = use_stairs(g, here == T_DOWN);
+        else if (game_tile(g, g->px + DIR_DX[g->facing], g->py + DIR_DY[g->facing]) == T_DOOR_C)
             took = door_ahead(g, 1);
-        else items_command(g, CMD_PICKUP);
+        else items_command(g, CMD_PICKUP);   /* "There is nothing here to pick up." */
         break;
+    }
     case CMD_LOOK:     look(g); break;
     case CMD_MINIMAP:  g->show_minimap = !g->show_minimap; break;
     case CMD_FULLMAP:  g->show_fullmap = 1; break;

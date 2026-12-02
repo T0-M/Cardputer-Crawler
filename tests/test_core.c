@@ -321,6 +321,15 @@ int main(void) {
     CHECK(g.tile[3][14] == T_FLOOR && (g.flags[3][14] & F_BROKEN));
     key(&g, CMD_CLOSE, 'c'); CHECK(msgs_contain(&g, "no door"));
     g.facing = DIR_N; { int hp0 = g.hp; key(&g, CMD_KICK, 'k'); CHECK(g.hp < hp0 && msgs_contain(&g, "Ouch")); }
+    /* Enter on stairs: down (or up), but items on the stairs are picked up first */
+    { game_init(&g, 1); quiet(&g);
+      int sx = -1, sy = -1;
+      for (int y = 0; y < MAP_H; y++) for (int x = 0; x < MAP_W; x++) if (g.tile[y][x] == T_DOWN) { sx = x; sy = y; }
+      CHECK(sx >= 0);
+      g.px = sx; g.py = sy; drop_on(&g, O_DAGGER, sx, sy);
+      key(&g, CMD_USE, 13); CHECK(g.dlvl == 1);           /* picked up the dagger */
+      key(&g, CMD_USE, 13); CHECK(g.dlvl == 2);           /* then down */
+      key(&g, CMD_USE, 13); CHECK(g.dlvl == 1); }         /* arrived on the up stairs: back up */
     /* hit animations: flags for the renderer, cleared by the next input */
     { int hit = 0, hurt = 0;
       for (int seed = 1; seed < 40 && !(hit && hurt); seed++) {

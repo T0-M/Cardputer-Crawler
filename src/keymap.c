@@ -12,7 +12,7 @@ int keymap_command(int key) {
     case KEY_S_LEFT:  case '[': return CMD_STRAFE_L;
     case KEY_S_RIGHT: case ']': return CMD_STRAFE_R;
     case ',': case 'g': return CMD_PICKUP;
-    case KEY_ENTER: return CMD_USE;   /* pick up, or open the door ahead; no Sym/Fn needed */
+    case KEY_ENTER: return CMD_USE;   /* pick up, else stairs, else open the door ahead; no Sym/Fn needed */
     case '.': return CMD_WAIT;                 /* rest */
     case 's': return CMD_SEARCH;
     case 'k': return CMD_KICK;
