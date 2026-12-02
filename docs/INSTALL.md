@@ -1,9 +1,9 @@
-# Installing on the CardputerZero (v0.6.0)
+# Installing on the CardputerZero (v0.6.1)
 
 1. Copy the arm64 .deb to the device and install it (it replaces earlier versions):
    ```sh
-   scp cardputer-crawler_0.6.0_arm64.deb pi@<device-ip>:/tmp/
-   ssh pi@<device-ip> "sudo apt install /tmp/cardputer-crawler_0.6.0_arm64.deb"
+   scp cardputer-crawler_0.6.1_arm64.deb pi@<device-ip>:/tmp/
+   ssh pi@<device-ip> "sudo apt install /tmp/cardputer-crawler_0.6.1_arm64.deb"
    ```
 2. A **Crawler** card with a stone-archway icon appears in the launcher within a few seconds. Select it and press Enter.
    If it doesn't show up, run `systemctl --user restart APPLaunch.service` on the device.

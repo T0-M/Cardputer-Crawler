@@ -28,6 +28,9 @@ void rot_corpses(Game *g);
 void spawn_monster(Game *g, int x, int y, int asleep);
 void mklev(Game *g, int dlvl);
 int  inv_add(Game *g, const Obj *o);
+#define MOOR_MAX_WILD 3                /* wild animals on the moor at once, at most */
+int  moor_wild_ok(const Game *g, int x, int y);
+int  moor_wild_count(const Game *g);
 void overworld_make(Game *g);         /* overworld.c */
 void read_return(Game *g);            /* scroll of return (game.c) */
 int  use_gate(Game *g);

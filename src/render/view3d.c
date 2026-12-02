@@ -202,7 +202,7 @@ static Skyline skyline(float a) {
     k.hh = 4 + 10 * fbm(k.ca * 3.5f + 2, k.sa * 3.5f + 9, 3);
     return k;
 }
-static float sky_px(const Skyline *k, float a, float hgt, float cy, float f, uint8_t *mat, uint32_t *oid, float *z) {
+static float sky_px(const Skyline *k, float a, float fa, float hgt, float cy, float f, uint8_t *mat, uint32_t *oid, float *z) {
     float ca = k->ca, sa = k->sa, mh = k->mh, hh = k->hh;
     if (hgt < hh) {
         *mat = M_GRASS; *oid = 5; *z = 9e6f;
@@ -215,8 +215,10 @@ static float sky_px(const Skyline *k, float a, float hgt, float cy, float f, uin
         return l;
     }
     *z = 1e9f; *oid = 3; *mat = M_SKY;
-    float da = remainderf(a - SUN_A, 6.2831853f), sy = cy * 0.62f;
-    float dsx = da * f, dsy = hgt - sy, ds = sqrtf(dsx * dsx + dsy * dsy);
+    /* measure the sun in screen pixels (not in angle), so it stays round across the view */
+    float rel = remainderf(SUN_A - fa, 6.2831853f), sy = cy * 0.62f;
+    float dsx = fabsf(rel) < 1.2f ? f * (tanf(remainderf(a - fa, 6.2831853f)) - tanf(rel)) : 1e9f;
+    float dsy = hgt - sy, ds = sqrtf(dsx * dsx + dsy * dsy);
     if (ds < 9) { *mat = M_LETTER0 + CLR_YELLOW; *oid = 7; return ds < 7.5f ? 0.97f : 0.75f; }
     float t = hgt / cy;
     float l = 0.82f - 0.45f * t;
@@ -344,7 +346,7 @@ void view3d_draw(const Game *g, uint8_t fb[SCR_H][SCR_W], int vw) {
                 uint8_t m; uint32_t o = 2; float l;
                 if (OUT && isf) l = ground_tex(g, wx, wy, &m, &o);
                 else if (OUT && !(cxl >= 0 && cyl >= 0 && cxl < MAP_W && cyl < MAP_H && (g->flags[cyl][cxl] & F_INDOOR))) {
-                    l = sky_px(&sk, ang, cy - sy, cy, f, &m, &o, &z);
+                    l = sky_px(&sk, ang, g->facing * 1.5707963f, cy - sy, cy, f, &m, &o, &z);
                     G_lum[y][x] = l; G_mat[y][x] = m; G_z[y][x] = z; G_oid[y][x] = o;
                     continue;
                 }

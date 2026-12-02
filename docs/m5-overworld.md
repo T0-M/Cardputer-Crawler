@@ -17,7 +17,7 @@ Names (Fenwold, Marta, Brother Aldous, Hobb, Old Wenna, the Tithe) are placehold
 - Trees and the river block movement but not sight. Bumping gives a message ("The trees grow too thick to pass", "You'd rather not swim").
 - **Brush costs two turns a step**, so it is slower and hungrier than the road. Grass and road cost one.
 - Hunger, healing and timers run as in the dungeon. Food can be bought at the inn.
-- Only wild animals appear on the moor (jackal, newt, fox, coyote, gecko, giant rat, wolf, dingo), chosen with the same difficulty window as the dungeon at depth 0. A few start out on the moor, and new ones arrive 1 time in 70 turns, never inside the walls.
+- Only wild animals appear on the moor (jackal, newt, fox, coyote, gecko, giant rat, wolf, dingo), chosen with the same difficulty window as the dungeon at depth 0. *(Thinned in 0.6.1 after play-testing.)* Two start out on the moor. New ones arrive 1 time in 200 turns (the dungeon is 1 in 70), never more than three at once, always alone (no packs), and only on open ground at least six squares from the town walls and three from the road.
 
 ## Townsfolk and conversation
 

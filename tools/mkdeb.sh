@@ -2,7 +2,7 @@
 # Build static framebuffer binaries and wrap them in .deb packages.
 # usage: sh tools/mkdeb.sh VERSION   (needs aarch64-linux-gnu-gcc / arm-linux-gnueabihf-gcc and dpkg-deb)
 set -e
-VER=${1:-0.6.0}
+VER=${1:-0.6.1}
 PKG=cardputer-crawler
 SRC="src/core/game.c src/core/items.c src/core/mklev.c src/core/obj.c src/core/monst.c src/core/rng.c src/core/overworld.c src/core/talk.c src/render/noise.c src/render/palette.c src/render/view3d.c src/render/ui.c src/render/fx.c src/keymap.c src/main.c"
 mkdir -p dist

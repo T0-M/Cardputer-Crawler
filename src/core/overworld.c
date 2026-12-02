@@ -56,12 +56,10 @@ void overworld_make(Game *g) {
         m->x = TOWNSFOLK[i][1]; m->y = TOWNSFOLK[i][2];
         m->alive = 1; m->hp = m->hpmax = 20; m->facing = DIR_S; m->movement = NORMAL_SPEED;
     }
-    /* a few animals out on the moor, away from the road south of the gate */
-    for (int k = 0, tries = 0; k < 4 && tries < 200; tries++) {
+    /* two animals out on the moor, well away from the walls and the road */
+    for (int k = 0, tries = 0; k < 2 && tries < 400; tries++) {
         int x = rn2(MAP_W), y = rn2(MAP_H);
-        char t = g->tile[y][x];
-        if ((t != T_GRASS && t != T_BRUSH) || (g->flags[y][x] & F_TOWN) || mon_at(g, x, y)) continue;
-        if (abs(x - 12) + abs(y - 17) < 12) continue;
+        if (!moor_wild_ok(g, x, y) || mon_at(g, x, y)) continue;
         spawn_monster(g, x, y, rn2(2));
         k++;
     }
