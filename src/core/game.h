@@ -43,6 +43,8 @@ typedef struct {
     int sp, x, y, hp, hpmax, movement, facing;
     uint8_t asleep, flee, alive, track;   /* track: has seen the hero and is hunting */
     uint8_t npc;                          /* townsfolk: NPC table index + 1, never hostile */
+    uint8_t conf;                         /* turns of confusion left (a thrown potion): it staggers about */
+    uint8_t sleep_t;                      /* turns of drugged sleep left (a thrown potion): nothing wakes it */
 } Monster;
 /* something drawable on a square: used by the renderer and the maps */
 typedef struct { char glyph; uint8_t colour, is_monster; int x, y; int sp, npc, facing; } Thing;   /* sp -1 for items */
@@ -52,6 +54,7 @@ enum { CMD_NONE, CMD_FWD, CMD_BACK, CMD_STRAFE_L, CMD_STRAFE_R, CMD_TURN_L, CMD_
        CMD_HISTORY, CMD_QUIT, CMD_ANYKEY,
        CMD_INV, CMD_PICKUP, CMD_DROP, CMD_EAT, CMD_QUAFF, CMD_READ, CMD_WIELD, CMD_WEAR,
        CMD_TAKEOFF, CMD_LOOKHERE, CMD_DISCO, CMD_UP, CMD_DOWN, CMD_KICK, CMD_SEARCH,
+       CMD_THROW,
        CMD_USE /* Enter: pick up if anything is here, else take the stairs, else open the door ahead */ };
 /* per-square flags beside the visible tile */
 enum { F_LOCKED = 1, F_SDOOR = 2, F_SCORR = 4, F_NODOOR = 8, F_ROOM = 16, F_BROKEN = 32,
@@ -65,7 +68,7 @@ enum { UI_NONE, UI_PROMPT, UI_MENU, UI_TALK };
 enum { MENU_LIST, MENU_PICK, MENU_PICKUP };
 /* actions that take an item */
 enum { ACT_NONE, ACT_EAT, ACT_QUAFF, ACT_READ, ACT_WIELD, ACT_WEAR, ACT_TAKEOFF, ACT_DROP,
-       ACT_IDENTIFY, ACT_EAT_FLOOR };
+       ACT_IDENTIFY, ACT_EAT_FLOOR, ACT_THROW };
 
 typedef struct {
     char tile[MAP_H][MAP_W];
@@ -120,6 +123,9 @@ typedef struct {
        fx_hit = 1 if you hit a monster (on square fx_hx,fx_hy); fx_hurt = times you were hit */
     int fx_hit, fx_hx, fx_hy, fx_hurt;
     int fx_killed;   /* mon[] index + 1 of a monster that hit killed: it stays in view during the slash */
+    /* something thrown: fx_fly squares out along fx_fdir to fx_tx,fx_ty; fx_fend 0 lands on the floor,
+       1 stops at a creature, 2 stops at a wall; fx_fclr its colour (CLR_*); fx_fpot a flask that breaks */
+    int fx_fly, fx_fdir, fx_tx, fx_ty, fx_fend, fx_fclr, fx_fpot, fx_fwep;
 } Game;
 
 /* game_test_map = 1 before game_init: the fixed test levels instead of generated ones */

@@ -8,7 +8,7 @@
 #include "rng.h"
 
 #define SAVE_MAGIC   0x43524157u   /* "CRAW" */
-#define SAVE_VERSION 1u
+#define SAVE_VERSION 2u   /* 2: monsters can be confused or drugged asleep */
 
 typedef struct { uint32_t magic, version, size, pad; uint64_t rng; } SaveHead;
 

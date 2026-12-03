@@ -1,16 +1,23 @@
-# Installing on the CardputerZero (v0.6.3)
+# Installing on the CardputerZero (v0.6.4)
 
 1. Copy the arm64 .deb to the device and install it (it replaces earlier versions):
    ```sh
-   scp cardputer-crawler_0.6.3_arm64.deb pi@<device-ip>:/tmp/
-   ssh pi@<device-ip> "sudo apt install /tmp/cardputer-crawler_0.6.3_arm64.deb"
+   scp cardputer-crawler_0.6.4_arm64.deb pi@<device-ip>:/tmp/
+   ssh pi@<device-ip> "sudo apt install /tmp/cardputer-crawler_0.6.4_arm64.deb"
    ```
 2. A **Crawler** card with a stone-archway icon appears in the launcher within a few seconds. Select it and press Enter.
    If it doesn't show up, run `systemctl --user restart APPLaunch.service` on the device.
 3. Keys: **Fn+F** forward, **Fn+X** back, **Fn+Z / Fn+C** turn, Shift+Fn+Z/C (or `[` `]`) strafe.
-   NetHack keys for the rest: `,` pick up, Enter picks up, steps through a gate, takes the stairs, talks, or opens the door ahead, `d` drop, `i` inventory, `e` eat, `q` drink, `r` read, `w` wield, `W` wear, `T` take off,
+   NetHack keys for the rest: `,` pick up, Enter picks up, steps through a gate, takes the stairs, talks, or opens the door ahead, `d` drop, `i` inventory, `e` eat, `q` drink, `r` read, `t` throw, `w` wield, `W` wear, `T` take off,
    `<` `>` stairs, `:` look here, `;` look ahead, `.` rest, `s` search, `k` kick, `F` fight, `o` `c` doors, `\` discoveries, `h` log, `Tab` minimap, `M` map, `O` creatures as tiles or letters.
    `S` (Shift+s) saves and quits back to the launcher; starting Crawler again carries on where you left off. Holding Esc for about 3 seconds also closes it (that's the launcher's own exit).
+
+## New in 0.6.4: throwing
+- `t` throws one of anything you're not wearing, straight ahead the way you face. You see it fly.
+- Daggers are made for throwing (+2 to hit) and spears throw well. Other weapons tumble (−2). Food, scrolls and the like do 1–2 damage. How far it goes depends on your strength and its weight (Str/2 less weight/40, up to 10 squares). It lands where it stops, so go and pick it up. Anything that falls in the river is lost.
+- Potions always break. A flask that hits a creature splashes it: healing heals it fully, sleeping puts it to sleep for a while (nothing wakes it), confusion or booze makes it stagger about without fighting, sickness halves its health, and water or juice just soaks it. A clear effect identifies the potion.
+- If a flask breaks next to you, you breathe the vapours: a little healing, drowsiness, or dizziness.
+- Townsfolk duck out of the way.
 
 ## New in 0.6.3: saved games
 - `S` now really saves. The next start restores the game (and removes the save, so each game is played once, as in NetHack). If the launcher asks the game to close (a normal stop signal), it saves first too.

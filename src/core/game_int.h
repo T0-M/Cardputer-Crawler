@@ -41,5 +41,6 @@ void talk_start(Game *g, Monster *m);
 void talk_key(Game *g, int cmd, int ch);
 int  npc_colour(int npc);
 const char *npc_label(int npc);
+void throw_obj(Game *g, Obj o, int range);   /* game.c: one object, flying the way you face */
 int  clear_line(const Game *g, int x0, int y0, int x1, int y1);
 #endif

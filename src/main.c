@@ -42,10 +42,9 @@ static int write_ppm(const char *path) {
 
 /* the frame an animation frame is drawn over: a monster you killed stays in view
    while the slash plays, and falls once it is done */
-#define FX_STEPS 4
 static void fx_base(Game *g, int frame, uint8_t fb[SCR_H][SCR_W]) {
     Monster *m = g->fx_killed ? &g->mon[g->fx_killed - 1] : NULL;
-    int show = m && !m->alive && g->fx_hit && frame < FX_STEPS && g->state == STATE_PLAY;
+    int show = m && !m->alive && render_fx_phase(g, frame) != FXP_HURT && g->state == STATE_PLAY;
     if (show) m->alive = 1;
     render_frame(g, fb);
     if (show) m->alive = 0;
@@ -205,7 +204,7 @@ int main(int argc, char **argv) {
         if (nf) {                          /* hit animations: render once, overlay each frame */
             struct timespec ts = { 0, FX_MS * 1000000L };
             for (int i = 0; i < nf; i++) {
-                if (i == 0 || i == FX_STEPS) fx_base(&g, i, BASE);
+                if (i == 0 || render_fx_phase(&g, i) != render_fx_phase(&g, i - 1)) fx_base(&g, i, BASE);
                 memcpy(FB, BASE, sizeof FB);
                 render_fx(&g, FB, i);
                 plat_present(&FB[0][0], render_palette(), SCR_W, SCR_H);

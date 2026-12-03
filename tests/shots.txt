@@ -29,3 +29,7 @@ fight_ascii|1|FFFF|--ascii
 toggle_to_ascii|1|FFFFO
 gen_town_gate|3|\U\U\U\U\U
 gen_town_gate_ascii|3|\U\U\U\U\U|--ascii
+throw_dagger_fly|1|tb|--fx 1
+throw_dagger_hit|1|tb|--fx 5
+throw_flask_fly|1|\U\UFFFF\e\e\U\L\U\U\R\U\e\e,\e\e\R\R\Rtf|--fx 1
+throw_flask_burst|1|\U\UFFFF\e\e\U\L\U\U\R\U\e\e,\e\e\R\R\Rtf|--fx 4

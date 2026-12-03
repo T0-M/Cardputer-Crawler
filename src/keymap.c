@@ -25,6 +25,7 @@ int keymap_command(int key) {
     case 'e': return CMD_EAT;
     case 'q': return CMD_QUAFF;
     case 'r': return CMD_READ;
+    case 't': return CMD_THROW;
     case 'w': return CMD_WIELD;
     case 'W': return CMD_WEAR;
     case 'T': return CMD_TAKEOFF;
