@@ -514,6 +514,24 @@ int main(void) {
         g.w_wep = -1; for (int sl = 0; sl < SLOT_COUNT; sl++) g.w_arm[sl] = -1;
         key(&g, CMD_THROW, 't'); CHECK(g.ui_mode == UI_NONE && msgs_contain(&g, "nothing to throw"));
     }
+    /* --- the Esc menu --- */
+    {
+        game_init(&g, 9); quiet(&g);
+        key(&g, CMD_FWD, 0); long t = g.turn; uint64_t sd = g.seed;
+        key(&g, CMD_NONE, 27); CHECK(g.ui_mode == UI_MENU && g.menu_kind == MENU_GAME && g.menu_n == 3);
+        key(&g, CMD_NONE, 27); CHECK(g.ui_mode == UI_NONE && g.turn == t);           /* Esc again closes it */
+        key(&g, CMD_NONE, 27); key(&g, CMD_NONE, 'h');
+        CHECK(g.ui_mode == UI_MENU && g.menu_kind == MENU_LIST && !strcmp(g.menu_title, "Help") && g.menu_n > 13);
+        key(&g, CMD_NONE, 27); CHECK(g.ui_mode == UI_NONE);
+        key(&g, CMD_NONE, 27); key(&g, CMD_NONE, 'n'); CHECK(g.ui_mode == UI_PROMPT && g.ui_act == ACT_NEWGAME);
+        key(&g, CMD_NONE, 'n'); CHECK(g.ui_mode == UI_NONE && g.turn == t && g.seed == sd);   /* said no */
+        key(&g, CMD_NONE, 27); key(&g, CMD_NONE, 'n'); key(&g, CMD_NONE, 'y');
+        CHECK(g.ui_mode == UI_NONE && g.turn == 0 && g.seed != sd && g.state == STATE_PLAY);
+        key(&g, CMD_NONE, 27); key(&g, CMD_NONE, 's'); CHECK(g.quit == 1 && g.ui_mode == UI_NONE);
+        /* Esc still cancels a prompt instead of opening the menu */
+        game_init(&g, 9); key(&g, CMD_EAT, 'e'); CHECK(g.ui_mode == UI_PROMPT);
+        key(&g, CMD_NONE, 27); CHECK(g.ui_mode == UI_NONE && msgs_contain(&g, "Never mind"));
+    }
     /* --- save and restore --- */
     {
         static Game sv;

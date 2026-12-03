@@ -33,3 +33,6 @@ throw_dagger_fly|1|tb|--fx 1
 throw_dagger_hit|1|tb|--fx 5
 throw_flask_fly|1|\U\UFFFF\e\e\U\L\U\U\R\U\e\e,\e\e\R\R\Rtf|--fx 1
 throw_flask_burst|1|\U\UFFFF\e\e\U\L\U\U\R\U\e\e,\e\e\R\R\Rtf|--fx 4
+esc_menu|1|\e
+esc_help|1|\eh
+esc_newgame_confirm|1|\en
