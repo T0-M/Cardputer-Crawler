@@ -47,7 +47,7 @@ It's the same shape as Grimrock's QWE/ASD, mirrored to the right hand, and on a 
 
 ## Interacting with the square ahead
 
-All directed actions apply to **the square you face**, so no direction prompt is needed. A direction prompt appears only when it matters (throwing, zapping), and it uses the movement keys as forward/left/right/back, always relative to your facing.
+All directed actions apply to **the square you face**, so no direction prompt is needed. A direction prompt appears only when it matters (zapping; throwing turned out simpler without one and always goes the way you face), and it uses the movement keys as forward/left/right/back, always relative to your facing.
 
 | Key | Action |
 |---|---|

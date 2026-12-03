@@ -550,6 +550,141 @@ static int kick(Game *g) {
     pline(g, "You kick at empty space.");
     return 1;
 }
+/* ---------- throwing (dothrow.c: throwit, thitmonst; potion.c: potionhit, potionbreathe) ---------- */
+static const char *thrown_noun(const Obj *o) {
+    int c = OBJ[o->type].cls;
+    if (c == OC_POTION) return "flask";
+    if (c == OC_SCROLL) return "scroll";
+    return OBJ[o->type].name;
+}
+/* vapours from a flask breaking next to you (or on you) */
+static void potion_vapours(Game *g, int type) {
+    switch (type) {
+    case O_POT_HEALING: case O_POT_EXTRA_HEALING:
+        pline(g, "You breathe in the vapours. You feel a little better.");
+        if (g->hp < g->hpmax) g->hp++;
+        break;
+    case O_POT_SLEEPING:
+        pline(g, "You breathe in the vapours. You feel rather tired.");
+        g->helpless += rnd(5);
+        break;
+    case O_POT_CONFUSION: case O_POT_BOOZE:
+        pline(g, "You breathe in the vapours. You feel somewhat dizzy.");
+        g->confused += rnd(5);
+        break;
+    case O_POT_SICKNESS:
+        pline(g, "A foul smell drifts past you.");
+        break;
+    }
+}
+static void potion_breaks(Game *g, const Obj *o, int x, int y) {
+    if (abs(x - g->px) <= 1 && abs(y - g->py) <= 1) potion_vapours(g, o->type);
+}
+/* a flask that hit m: 1 damage now and then, then whatever was in it */
+static void potion_hits(Game *g, const Obj *o, Monster *m) {
+    const char *nm = SPECIES[m->sp].name;
+    pline(g, "The flask crashes on the %s and breaks into shards.", nm);
+    m->asleep = 0; m->track = 1;
+    if (rn2(5) && m->hp > 1) m->hp--;
+    int known = 1;
+    switch (o->type) {
+    case O_POT_HEALING: case O_POT_EXTRA_HEALING:
+        m->hp = m->hpmax; pline(g, "The %s looks sound and hale.", nm); break;
+    case O_POT_SLEEPING:
+        m->asleep = 1; m->sleep_t = (uint8_t)rn1(10, 3); pline(g, "The %s falls asleep.", nm); break;
+    case O_POT_CONFUSION: case O_POT_BOOZE:
+        m->conf = (uint8_t)rn1(8, 6); pline(g, "The %s looks rather confused.", nm);
+        known = o->type == O_POT_CONFUSION; break;
+    case O_POT_SICKNESS:
+        m->hp = (m->hp + 1) / 2; pline(g, "The %s looks rather ill.", nm); break;
+    case O_POT_WATER:
+        pline(g, "The %s is soaked.", nm); known = 0; break;
+    default:
+        pline(g, "The %s looks wet, and no different.", nm); known = 0; break;
+    }
+    if (known) g->oknown[o->type] = 1;
+    potion_breaks(g, o, m->x, m->y);
+}
+static int throw_to_hit(const Game *g, const Obj *o, const Monster *m, int dist) {
+    int tmp = 1 + abon(g) + SPECIES[m->sp].ac + g->xl;
+    int d = 3 - dist; tmp += d < -4 ? -4 : d;            /* nearer is easier */
+    if (m->asleep) tmp += 2;
+    if (m->flee) tmp += 2;
+    if (OBJ[o->type].cls == OC_WEAPON) {
+        tmp += OBJ[o->type].b + o->spe;
+        if (o->type == O_DAGGER) tmp += 2;               /* made for throwing */
+        else if (o->type != O_SPEAR) tmp -= 2;           /* swords and axes tumble */
+    } else if (OBJ[o->type].cls != OC_POTION) tmp -= 2;
+    return tmp;
+}
+/* where a thrown thing comes down: on the floor, or lost in the river */
+static void land(Game *g, Obj o, int x, int y) {
+    if (game_tile(g, x, y) == T_WATER) { pline(g, "The %s splashes into the river and is gone.", thrown_noun(&o)); return; }
+    if (g->n_floor >= MAX_ITEM) return;
+    o.x = (int16_t)x; o.y = (int16_t)y;
+    floor_add(g, &o);
+}
+static void fly_to(Game *g, int x, int y, int end) {   /* for the renderer */
+    g->fx_tx = x; g->fx_ty = y; g->fx_fend = end;
+    g->fx_fly = abs(x - g->px) + abs(y - g->py) + (end == 2);
+}
+void throw_obj(Game *g, Obj o, int range) {
+    int dx = DIR_DX[g->facing], dy = DIR_DY[g->facing], x = g->px, y = g->py;
+    int pot = OBJ[o.type].cls == OC_POTION;
+    g->fx_fdir = g->facing;
+    if (g->confused && !rn2(3)) {                        /* it slips and goes the wrong way */
+        int d = rn2(4); dx = DIR_DX[d]; dy = DIR_DY[d]; g->fx_fdir = d;
+        pline(g, "Your hand slips.");
+    }
+    g->fx_fclr = obj_colour(g, &o); g->fx_fpot = pot; g->fx_fwep = OBJ[o.type].cls == OC_WEAPON;
+    fly_to(g, x, y, 0);
+    for (int i = 1; i <= range; i++) {
+        int nx = x + dx, ny = y + dy;
+        char t = game_tile(g, nx, ny);
+        if (nx < 0 || ny < 0 || nx >= MAP_W || ny >= MAP_H || game_blocks(t) || t == T_TREE) {
+            fly_to(g, x, y, 2);
+            if (pot) {
+                pline(g, t == T_TREE ? "The flask smashes against a tree." : "The flask smashes against the %s.",
+                      t == T_DOOR_C ? "door" : "wall");
+                potion_breaks(g, &o, x, y);
+                return;
+            }
+            if (i > 1 || t != T_TREE) pline(g, "The %s hits the %s.", thrown_noun(&o),
+                                             t == T_TREE ? "tree" : t == T_DOOR_C ? "door" : "wall");
+            break;
+        }
+        x = nx; y = ny;
+        Monster *m = mon_at(g, x, y);
+        if (!m) continue;
+        if (m->npc) { pline(g, "%s ducks.", npc_label(m->npc)); continue; }
+        if (throw_to_hit(g, &o, m, i) > rnd(20)) {
+            fly_to(g, x, y, 1);
+            if (pot) {
+                potion_hits(g, &o, m);
+                if (m->hp <= 0) kill_mon(g, m);
+                return;
+            }
+            int dmg = OBJ[o.type].cls == OC_WEAPON ? rnd(OBJ[o.type].a) + o.spe + dbon(g) : rnd(2);
+            if (dmg < 1) dmg = 1;
+            g->fx_hit = 1; g->fx_hx = x; g->fx_hy = y;
+            m->asleep = 0; m->track = 1;
+            m->hp -= dmg;
+            if (m->hp <= 0) kill_mon(g, m);
+            else pline(g, "The %s hits the %s.", thrown_noun(&o), SPECIES[m->sp].name);
+            land(g, o, x, y);
+            return;
+        }
+        m->asleep = 0; m->track = 1;
+        pline(g, "The %s misses the %s.", thrown_noun(&o), SPECIES[m->sp].name);
+    }
+    if (g->fx_fend == 0) fly_to(g, x, y, 0);
+    if (pot) {                                           /* glass never survives the landing */
+        pline(g, game_tile(g, x, y) == T_WATER ? "The flask splashes into the river." : "The flask shatters.");
+        potion_breaks(g, &o, x, y);
+        return;
+    }
+    land(g, o, x, y);
+}
 /* detect.c: dosearch0: each hidden door or passage next to you is found 1 time in 7 */
 static int search(Game *g) {
     for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
@@ -662,10 +797,19 @@ static void npc_act(Game *g, Monster *m) {   /* Old Wenna potters about at home;
 static void mon_act(Game *g, Monster *m) {
     const Species *s = &SPECIES[m->sp];
     if (m->npc) { npc_act(g, m); return; }
+    if (m->sleep_t) { m->asleep = 1; m->sleep_t--; return; }   /* drugged: sleeps it off */
     if (m->asleep) {
         if (can_see_hero(g, m) && rn2(3)) m->asleep = 0; else return;
     }
     if (can_see_hero(g, m)) m->track = 1;
+    if (m->conf) {                              /* confused: a step any which way, no fighting */
+        if (!--m->conf && can_see_spot(g, m->x, m->y)) pline(g, "The %s seems steadier.", s->name);
+        int d = rn2(4), nx = m->x + DIR_DX[d], ny = m->y + DIR_DY[d];
+        if (!game_solid(game_tile(g, nx, ny)) && !mon_at(g, nx, ny) && !(nx == g->px && ny == g->py)) {
+            m->facing = d; m->x = nx; m->y = ny;
+        }
+        return;
+    }
     int dxh = g->px - m->x, dyh = g->py - m->y;
     if (!m->flee && abs(dxh) + abs(dyh) == 1) {
         for (int d = 0; d < 4; d++) if (DIR_DX[d] == dxh && DIR_DY[d] == dyh) m->facing = d;
@@ -822,7 +966,7 @@ static void after_action(Game *g) {
 void game_command(Game *g, int cmd) { game_input(g, cmd, 0); }
 
 void game_input(Game *g, int cmd, int ch) {
-    g->fx_hit = 0; g->fx_hurt = 0; g->fx_killed = 0;   /* effects belong to one input */
+    g->fx_hit = 0; g->fx_hurt = 0; g->fx_killed = 0; g->fx_fly = 0;   /* effects belong to one input */
     /* a key while --More-- is showing just pages the messages */
     if (g->msg_cur < g->n_msgs && msg_page_end(g) < g->n_msgs) {
         g->msg_cur = msg_page_end(g);
@@ -895,7 +1039,7 @@ void game_input(Game *g, int cmd, int ch) {
     case CMD_UP:       took = use_stairs(g, 0); break;
     case CMD_DOWN:     took = use_stairs(g, 1); break;
     case CMD_INV: case CMD_PICKUP: case CMD_DROP: case CMD_EAT: case CMD_QUAFF: case CMD_READ:
-    case CMD_WIELD: case CMD_WEAR: case CMD_TAKEOFF: case CMD_LOOKHERE: case CMD_DISCO:
+    case CMD_WIELD: case CMD_WEAR: case CMD_TAKEOFF: case CMD_LOOKHERE: case CMD_DISCO: case CMD_THROW:
         items_command(g, cmd); break;      /* spends its own time */
     default: break;
     }

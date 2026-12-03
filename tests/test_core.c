@@ -449,6 +449,71 @@ int main(void) {
       }
       CHECK(hit && hurt);
       key(&g, CMD_TURN_L, 0); CHECK(!g.fx_hit && !g.fx_hurt); }
+    /* --- throwing --- */
+    {
+        game_init(&g, 5); quiet(&g); g.n_floor = 0; g.xl = 30;      /* XL 30: every throw hits */
+        int d = give(&g, O_DAGGER, 0, BUC_UNCURSED, 2);
+        put_mon(&g, SP_JACKAL, 15, 14, DIR_S); g.mon[0].hp = 1;
+        long t0 = g.turn;
+        key(&g, CMD_THROW, 't'); CHECK(g.ui_mode == UI_PROMPT && g.ui_act == ACT_THROW);
+        key(&g, CMD_NONE, 'a' + d);
+        CHECK(!g.mon[0].alive && msgs_contain(&g, "kill"));
+        CHECK(g.inv[d].quan == 1 && g.turn == t0 + 1);
+        { int f = floor_top(&g, 15, 14); CHECK(f >= 0 && g.floor[f].type == O_DAGGER); }
+        /* nothing in the way: it flies St/2 - weight/40 = 8 squares and lands */
+        g.n_mon = 0; g.n_floor = 0;
+        key(&g, CMD_THROW, 't'); key(&g, CMD_NONE, 'a' + d);
+        CHECK(g.inv[d].type < 0 && floor_count(&g, 15, 9) == 1);
+        /* a wall stops it on the square before */
+        g.n_floor = 0; g.px = 15; g.py = 9; give(&g, O_DAGGER, 0, BUC_UNCURSED, 1);
+        key(&g, CMD_THROW, 't'); key(&g, CMD_NONE, 'a' + d);
+        CHECK(floor_count(&g, 15, 8) == 1 && msgs_contain(&g, "hits the wall"));
+        /* worn armour can't be thrown; the prompt stays */
+        { int a = -1; for (int i = 0; i < INV_MAX; i++) if (g.inv[i].type >= 0 && OBJ[g.inv[i].type].cls == OC_ARMOR) a = i;
+          if (a >= 0 && g.w_arm[SLOT_BODY] == a) { key(&g, CMD_THROW, 't'); key(&g, CMD_NONE, 'a' + a);
+              CHECK(g.inv[a].type >= 0 && msgs_contain(&g, "can't throw")); key(&g, CMD_NONE, 27); } }
+        /* a cursed wielded weapon stays in your hand */
+        { int w = g.w_wep; if (w >= 0) { g.inv[w].buc = BUC_CURSED; long t1 = g.turn;
+          key(&g, CMD_THROW, 't'); key(&g, CMD_NONE, 'a' + w);
+          CHECK(g.inv[w].type >= 0 && g.turn == t1 && msgs_contain(&g, "welded")); g.inv[w].buc = BUC_UNCURSED; } }
+
+        /* potions shatter on what they hit */
+        g.px = 15; g.py = 17; g.facing = DIR_N; g.n_floor = 0;
+        int p = give(&g, O_POT_SLEEPING, 0, BUC_UNCURSED, 1);
+        put_mon(&g, SP_JACKAL, 15, 13, DIR_S); g.mon[0].hp = 3; g.mon[0].hpmax = 3;
+        key(&g, CMD_THROW, 't'); key(&g, CMD_NONE, 'a' + p);
+        CHECK(g.mon[0].alive && g.mon[0].asleep && g.mon[0].sleep_t > 0 && g.oknown[O_POT_SLEEPING] && g.n_floor == 0);
+        CHECK(g.helpless == 0);                                       /* too far for the vapours */
+        g.n_mon = 0;
+        p = give(&g, O_POT_HEALING, 0, BUC_UNCURSED, 1);
+        put_mon(&g, SP_JACKAL, 15, 14, DIR_S); g.mon[0].hpmax = 9; g.mon[0].hp = 2;
+        key(&g, CMD_THROW, 't'); key(&g, CMD_NONE, 'a' + p);
+        CHECK(g.mon[0].hp == 9 && msgs_contain(&g, "sound and hale"));
+        g.n_mon = 0;
+        p = give(&g, O_POT_CONFUSION, 0, BUC_UNCURSED, 1);
+        put_mon(&g, SP_JACKAL, 15, 16, DIR_S); g.mon[0].hpmax = 9; g.mon[0].hp = 9;
+        key(&g, CMD_THROW, 't'); key(&g, CMD_NONE, 'a' + p);
+        CHECK(g.mon[0].conf > 0);
+        CHECK(g.confused > 0);                                         /* it broke right in front of you */
+        { int hp = g.hp, fights = 0; g.confused = 0;
+          for (int i = 0; i < 4 && g.mon[0].conf > 1; i++) { key(&g, CMD_WAIT, '.'); fights += g.fx_hurt; }
+          CHECK(fights == 0 && g.hp >= hp); }                         /* a confused jackal doesn't bite */
+        g.n_mon = 0;
+        p = give(&g, O_POT_SICKNESS, 0, BUC_UNCURSED, 1);
+        put_mon(&g, SP_JACKAL, 15, 15, DIR_S); g.mon[0].hpmax = 10; g.mon[0].hp = 10;
+        key(&g, CMD_THROW, 't'); key(&g, CMD_NONE, 'a' + p);
+        CHECK(g.mon[0].hp <= 5 && msgs_contain(&g, "ill"));
+        /* against a wall right ahead: it breaks beside you and you breathe it in */
+        g.n_mon = 0; g.px = 15; g.py = 8; g.facing = DIR_N; g.helpless = 0;
+        p = give(&g, O_POT_SLEEPING, 0, BUC_UNCURSED, 1);
+        key(&g, CMD_THROW, 't'); key(&g, CMD_NONE, 'a' + p);
+        CHECK(msgs_contain(&g, "smashes against the wall") && msgs_contain(&g, "rather tired"));
+        CHECK(g.n_floor == 0);
+        /* gold and an empty pack */
+        for (int i = 0; i < INV_MAX; i++) g.inv[i].type = -1;
+        g.w_wep = -1; for (int sl = 0; sl < SLOT_COUNT; sl++) g.w_arm[sl] = -1;
+        key(&g, CMD_THROW, 't'); CHECK(g.ui_mode == UI_NONE && msgs_contain(&g, "nothing to throw"));
+    }
     /* --- save and restore --- */
     {
         static Game sv;

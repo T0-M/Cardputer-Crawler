@@ -10,9 +10,27 @@
 
 #define FX_STEPS 4
 
+#define BURST_STEPS 3
+
+static int fly_steps(const Game *g) {
+    if (!g->fx_fly) return 0;
+    int n = g->fx_fly + 1;
+    return n < 2 ? 2 : n > 6 ? 6 : n;
+}
 int render_fx_frames(const Game *g) {
     if (g->show_fullmap || g->show_history || g->ui_mode == UI_MENU) return 0;
-    return (g->fx_hit ? FX_STEPS : 0) + (g->fx_hurt ? FX_STEPS : 0);
+    return fly_steps(g) + (g->fx_fly && g->fx_fpot ? BURST_STEPS : 0)
+         + (g->fx_hit ? FX_STEPS : 0) + (g->fx_hurt ? FX_STEPS : 0);
+}
+int render_fx_phase(const Game *g, int frame) {
+    int n = fly_steps(g);
+    if (frame < n) return FXP_FLY;
+    frame -= n;
+    n = g->fx_fly && g->fx_fpot ? BURST_STEPS : 0;
+    if (frame < n) return FXP_BURST;
+    frame -= n;
+    if (g->fx_hit && frame < FX_STEPS) return FXP_SLASH;
+    return FXP_HURT;
 }
 
 typedef struct { uint8_t (*fb)[SCR_W]; int vw; } Clip;
@@ -113,8 +131,81 @@ static void splotch(const Game *g, Clip *c, int step) {
     }
 }
 
+/* a point in the world (squares, height above the floor) on screen; 0 if behind you */
+static int proj(const Game *g, int vw, float wx, float wy, float hh, float *sx, float *sy, float *sc) {
+    const float f = vw >= 300 ? 125.0f : 105.0f;
+    float fwx = DIR_DX[g->facing], fwy = DIR_DY[g->facing], rgx = -fwy, rgy = fwx;
+    float camx = g->px + 0.5f - fwx * 0.35f, camy = g->py + 0.5f - fwy * 0.35f;
+    float rx = wx - camx, ry = wy - camy, z = rx * fwx + ry * fwy, xx = rx * rgx + ry * rgy;
+    if (z < 0.2f) return 0;
+    *sx = vw / 2.0f + f * xx / z; *sy = VIEW_Y + VIEW_H / 2.0f + f * (0.5f - hh) / z; *sc = f / z;
+    return 1;
+}
+/* where the thrown thing is at t (0 in your hand .. 1 where it stops) */
+static int fly_pos(const Game *g, int vw, float t, float *sx, float *sy, float *sc) {
+    float dx = DIR_DX[g->fx_fdir], dy = DIR_DY[g->fx_fdir];
+    float ax = g->px + 0.5f + dx * 0.3f + DIR_DX[(g->facing + 1) & 3] * 0.22f;   /* low, in the right hand */
+    float ay = g->py + 0.5f + dy * 0.3f + DIR_DY[(g->facing + 1) & 3] * 0.22f;
+    float bx = g->fx_tx + 0.5f + dx * (g->fx_fend == 2 ? 0.45f : 0), by = g->fx_ty + 0.5f + dy * (g->fx_fend == 2 ? 0.45f : 0);
+    float hh = g->fx_fend == 0 ? 0.28f + 0.35f * t - 0.6f * t * t : 0.28f + 0.12f * t;   /* a lob, or straight in */
+    if (hh < 0.04f) hh = 0.04f;
+    return proj(g, vw, ax + (bx - ax) * t, ay + (by - ay) * t, hh, sx, sy, sc);
+}
+static void disc(Clip *c, float cx, float cy, float r, uint8_t fill, uint8_t edge) {
+    for (int y = (int)(cy - r - 1); y <= (int)(cy + r + 1); y++) for (int x = (int)(cx - r - 1); x <= (int)(cx + r + 1); x++) {
+        float d = sqrtf((x + 0.5f - cx) * (x + 0.5f - cx) + (y + 0.5f - cy) * (y + 0.5f - cy));
+        if (d < r - 0.8f) px(c, x, y, fill); else if (d < r + 0.4f) px(c, x, y, edge);
+    }
+}
+static void flying(const Game *g, Clip *c, int step) {
+    int n = fly_steps(g);
+    float t = (step + 0.6f) / n, sx, sy, sc;
+    if (!fly_pos(g, c->vw, t, &sx, &sy, &sc)) return;
+    int mat = M_LETTER0 + g->fx_fclr;
+    float r = sc * 0.06f; if (r < 1.5f) r = 1.5f;
+    if (g->fx_fpot) {                                   /* a round flask with a neck */
+        disc(c, sx, sy, r, pal_ramp(mat, 3), PAL_INK);
+        px(c, (int)(sx - r * 0.35f), (int)(sy - r * 0.35f), PAL_WHITE);   /* glint */
+        for (int k = 1; k <= (int)(r * 0.8f) + 1; k++) {
+            px(c, (int)sx, (int)(sy - r - k + 1), PAL_INK); px(c, (int)sx + 1, (int)(sy - r - k + 1), PAL_INK);
+        }
+    } else if (g->fx_fwep) {                            /* a blade, spinning end over end */
+        float a = step * 1.9f + 0.6f, L = r * 2.4f, ca = cosf(a) * L, sa = sinf(a) * L;
+        for (int k = -10; k <= 10; k++) {
+            float u = k / 10.0f; int x = (int)(sx + ca * u), y = (int)(sy + sa * u);
+            px(c, x, y, u > -0.35f ? PAL_WHITE : pal_ramp(M_WOOD, 2));
+            px(c, x + 1, y, u > -0.35f ? pal_ramp(M_IRON, 3) : PAL_INK);
+        }
+    } else disc(c, sx, sy, r, pal_ramp(mat, 2), PAL_INK);
+}
+/* the flask breaks where it stopped: a splash of its colour and flying glass */
+static void burst(const Game *g, Clip *c, int step) {
+    float sx, sy, sc;
+    if (!fly_pos(g, c->vw, 1.0f, &sx, &sy, &sc)) return;
+    int mat = M_LETTER0 + g->fx_fclr;
+    float R = sc * (0.12f + 0.12f * step), Rmin = 5.0f + 5.0f * step;
+    if (R < Rmin) R = Rmin;
+    for (int k = 0; k < 14; k++) {                      /* the splash: blobs thrown outwards */
+        float a = hash3(k, g->fx_tx, g->fx_ty) * 6.28318f, d = R * (0.3f + 0.7f * hash3(k, 5, (int)g->turn));
+        float rr = sc * 0.035f * (1.2f - step * 0.3f); if (rr < 1.6f) rr = 1.6f;
+        float bx = sx + cosf(a) * d, by = sy + sinf(a) * d * 0.7f + step * sc * 0.03f;
+        if (step == 2 && (k & 1)) continue;
+        disc(c, bx, by, rr, pal_ramp(mat, step == 0 ? 4 : 3), pal_ramp(mat, 1));
+    }
+    for (int k = 0; k < 8; k++) {                       /* glints of glass */
+        float a = hash3(k, 9, g->fx_ty) * 6.28318f, d = R * (0.6f + 0.6f * hash3(k, 3, g->fx_tx));
+        px(c, (int)(sx + cosf(a) * d), (int)(sy + sinf(a) * d * 0.8f), PAL_WHITE);
+    }
+}
+
 void render_fx(const Game *g, uint8_t fb[SCR_H][SCR_W], int frame) {
     Clip c = { fb, g->show_minimap ? 232 : SCR_W };
+    int n = fly_steps(g);
+    if (frame < n) { flying(g, &c, frame); return; }
+    frame -= n;
+    n = g->fx_fly && g->fx_fpot ? BURST_STEPS : 0;
+    if (frame < n) { burst(g, &c, frame); return; }
+    frame -= n;
     if (g->fx_hit) {
         if (frame < FX_STEPS) { slash(g, &c, frame); return; }
         frame -= FX_STEPS;

@@ -44,7 +44,7 @@ Movement uses the CardputerZero's printed arrows (**Fn + F X Z C**, or the arrow
 | `o` / `c` | open / close the door ahead | | `h` | message history |
 | `Tab` | toggle minimap | | `M` | full map |
 | `S` | save and quit (the next start carries on) | | Esc | cancel a prompt or menu |
-| `O` | creatures as tiles / letters (remembered) | | | |
+| `O` | creatures as tiles / letters (remembered) | | `t` | throw (the way you face) |
 | Enter | pick up if anything is here, else step through a gate or take the stairs, else talk to who you face, else open the door ahead | | | |
 
 Item prompts take the item's letter. `?` lists the items that fit and `*` lists everything. Stepping forward into a monster attacks it. You can only attack what you face: strafing or backing into a monster costs nothing and tells you to turn.

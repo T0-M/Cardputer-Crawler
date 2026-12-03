@@ -304,6 +304,7 @@ static int act_accepts(const Game *g, int act, int slot) {
     case ACT_TAKEOFF: return worn_slot(g, slot) >= 0;
     case ACT_DROP: return worn_slot(g, slot) < 0;
     case ACT_IDENTIFY: return !fully_known(g, o);
+    case ACT_THROW: return c != OC_GOLD && worn_slot(g, slot) < 0;
     }
     return 0;
 }
@@ -311,7 +312,7 @@ static const char *act_verb(int act) {
     switch (act) {
     case ACT_EAT: return "eat"; case ACT_QUAFF: return "drink"; case ACT_READ: return "read";
     case ACT_WIELD: return "wield"; case ACT_WEAR: return "wear"; case ACT_TAKEOFF: return "take off";
-    case ACT_DROP: return "drop";
+    case ACT_DROP: return "drop"; case ACT_THROW: return "throw";
     }
     return "use";
 }
@@ -597,6 +598,24 @@ static void do_quaff(Game *g, int slot) {
     if (known && !g->oknown[p.type]) g->oknown[p.type] = 1;
 }
 
+/* ---------- throwing ---------- */
+/* one of the stack leaves your hand; dothrow.c: throwit's range, St/2 less weight/40 */
+static int do_throw(Game *g, int slot) {
+    if (slot == g->w_wep && welded(g)) {
+        pline(g, "Your %s is welded to your hand!", OBJ[g->inv[slot].type].name);
+        return 0;
+    }
+    Obj o = g->inv[slot]; o.quan = 1;
+    int range = acurr_st(g) / 2 - obj_weight(&o) / 40;
+    if (range < 1) range = 1;
+    if (range > 10) range = 10;
+    char nm[MSG_LEN]; obj_name(g, &o, nm, sizeof nm);
+    pline(g, "You throw %s.", nm);
+    inv_useup(g, slot);
+    throw_obj(g, o, range);
+    return 1;
+}
+
 /* ---------- scrolls ---------- */
 static int random_worn(Game *g) {
     int c[SLOT_COUNT], n = 0;
@@ -772,6 +791,7 @@ void items_command(Game *g, int cmd) {
         break;
     }
     case CMD_QUAFF:   ask_or_say(g, ACT_QUAFF, "What do you want to drink?", "You have nothing to drink."); break;
+    case CMD_THROW:   ask_or_say(g, ACT_THROW, "What do you want to throw?", "You have nothing to throw."); break;
     case CMD_READ:    ask_or_say(g, ACT_READ, "What do you want to read?", "You have nothing to read."); break;
     case CMD_WIELD:   ask_item(g, ACT_WIELD, "What do you want to wield?"); break;
     case CMD_WEAR:    ask_or_say(g, ACT_WEAR, "What do you want to wear?", "You have nothing else to wear."); break;
@@ -818,6 +838,7 @@ static int apply_act(Game *g, int act, int slot) {
     case ACT_WEAR: return do_wear(g, slot);
     case ACT_TAKEOFF: return do_takeoff(g, slot);
     case ACT_DROP: return do_drop(g, slot);
+    case ACT_THROW: return do_throw(g, slot);
     case ACT_IDENTIFY: {
         Obj *o = &g->inv[slot];
         g->oknown[o->type] = 1; o->known = o->bknown = 1;
