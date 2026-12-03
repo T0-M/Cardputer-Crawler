@@ -11,6 +11,7 @@
 #define INV_MAX 26
 #define MAX_LEV 10
 #define MENU_MAX 40
+#define MENU_PER 10     /* menu lines on a page */
 #define MSG_LEN 64
 #define MAX_MSGS 12
 #define HIST_LEN 16

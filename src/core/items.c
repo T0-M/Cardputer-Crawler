@@ -775,8 +775,8 @@ static void show_help(Game *g) {
         "\tMoving",
         "Fn+F / Fn+X   forward / back",
         "Fn+Z / Fn+C   turn left / right",
-        "Fn+B / Fn+N   strafe left / right (also Shift+Fn+Z/C)",
-        "Enter         pick up, gate, stairs, talk or open door",
+        "Fn+B / Fn+N   strafe left / right",
+        "Enter         pick up, stairs, talk, open door",
         "\tFighting and looking",
         "walk into it or F: fight    t: throw    k: kick",
         ";: look ahead    :: look here    s: search",
@@ -784,7 +784,6 @@ static void show_help(Game *g) {
         ",: pick up    d: drop    i: inventory",
         "e: eat    q: drink    r: read    \\: discoveries",
         "w: wield    W: wear    T: take off",
-        "",
         "\tEverything else",
         "o / c: open / close door    < >: stairs    .: rest",
         "Tab: minimap    M: map    h: messages",
@@ -793,7 +792,12 @@ static void show_help(Game *g) {
     };
     menu_start(g, MENU_LIST, "Help");
     for (size_t i = 0; i < sizeof H / sizeof H[0]; i++) {
-        if (H[i][0] == '\t' || !H[i][0]) menu_add(g, 0, H[i] + (H[i][0] != 0));
+        if (H[i][0] == '\t') {             /* a heading starts a new page rather than end one */
+            int left = MENU_PER - g->menu_n % MENU_PER;
+            if (left < 3 && left < MENU_PER) while (g->menu_n % MENU_PER) menu_add(g, 0, "");
+            else if (g->menu_n % MENU_PER) menu_add(g, 0, "");
+            menu_add(g, 0, H[i] + 1);
+        }
         else { char b[MSG_LEN]; snprintf(b, sizeof b, "  %s", H[i]); menu_add(g, 0, b); }
     }
 }
@@ -941,7 +945,7 @@ void items_ui_key(Game *g, int ch) {
         return;
     }
     /* menus */
-    int per = 13, pages = (g->menu_n + per - 1) / per;
+    int per = MENU_PER, pages = (g->menu_n + per - 1) / per;
     if (ch == ' ' || ch == '>') { if (g->menu_page + 1 < pages) g->menu_page++; else if (ch == ' ') goto close; return; }
     if (ch == '<') { if (g->menu_page > 0) g->menu_page--; return; }
     if (g->menu_kind == MENU_PICKUP && ch >= 'a' && ch <= 'z') {

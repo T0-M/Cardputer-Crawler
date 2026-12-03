@@ -1,9 +1,9 @@
-# Installing on the CardputerZero (v0.6.6)
+# Installing on the CardputerZero (v0.6.7)
 
 1. Copy the arm64 .deb to the device and install it (it replaces earlier versions):
    ```sh
-   scp cardputer-crawler_0.6.6_arm64.deb pi@<device-ip>:/tmp/
-   ssh pi@<device-ip> "sudo apt install /tmp/cardputer-crawler_0.6.6_arm64.deb"
+   scp cardputer-crawler_0.6.7_arm64.deb pi@<device-ip>:/tmp/
+   ssh pi@<device-ip> "sudo apt install /tmp/cardputer-crawler_0.6.7_arm64.deb"
    ```
 2. A **Crawler** card with a stone-archway icon appears in the launcher within a few seconds. Select it and press Enter.
    If it doesn't show up, run `systemctl --user restart APPLaunch.service` on the device.
@@ -11,6 +11,10 @@
    NetHack keys for the rest: `,` pick up, Enter picks up, steps through a gate, takes the stairs, talks, or opens the door ahead, `d` drop, `i` inventory, `e` eat, `q` drink, `r` read, `t` throw, `w` wield, `W` wear, `T` take off,
    `<` `>` stairs, `:` look here, `;` look ahead, `.` rest, `s` search, `k` kick, `F` fight, `o` `c` doors, `\` discoveries, `h` log, `Tab` minimap, `M` map, `O` creatures as tiles or letters.
    `S` (Shift+s) saves and quits back to the launcher (Esc opens a menu with new game, save and quit, and help); starting Crawler again carries on where you left off. Holding Esc for about 3 seconds also closes it (that's the launcher's own exit).
+
+## New in 0.6.7: larger text
+- The message line at the top, prompts, the inventory and every other menu use a larger 6x10 font (from 5x8). A message too long for the line in the larger font is shown in the small one, so nothing is cut off.
+- Menus show 10 lines a page instead of 13; space turns the page.
 
 ## New in 0.6.6: the Esc menu
 - Press **Esc** during play for a menu: **n** new game (it asks first, because the current game is lost), **s** save and quit, **h** help with all the keys. Esc again closes it.

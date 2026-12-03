@@ -69,7 +69,7 @@ void pline(Game *g, const char *fmt, ...) {
     if (g->n_hist == HIST_LEN) { memmove(g->hist[0], g->hist[1], sizeof g->hist[0] * (HIST_LEN - 1)); g->n_hist--; }
     snprintf(g->hist[g->n_hist++], MSG_LEN, "%s", buf);
 }
-#define LINE_CHARS 63
+#define LINE_CHARS 53   /* the message line in the 6x10 font (a longer one alone drops to 5x8) */
 static int msg_page_end(const Game *g) {   /* index after the last message on the current page */
     int len = 0, i = g->msg_cur;
     for (; i < g->n_msgs; i++) {
