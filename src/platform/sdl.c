@@ -33,6 +33,8 @@ int plat_getkey(void) {
             case SDLK_UP: return KEY_UP;     case SDLK_DOWN: return KEY_DOWN;
             case SDLK_LEFT: return (e.key.keysym.mod & KMOD_SHIFT) ? KEY_S_LEFT : KEY_LEFT;
             case SDLK_RIGHT: return (e.key.keysym.mod & KMOD_SHIFT) ? KEY_S_RIGHT : KEY_RIGHT;
+            case SDLK_INSERT: case SDLK_HOME: return KEY_S_LEFT;     /* as on the device's Fn layer */
+            case SDLK_END: case SDLK_PAGEUP: return KEY_S_RIGHT;
             case SDLK_TAB: return KEY_TAB;   case SDLK_ESCAPE: return KEY_ESC;
             case SDLK_RETURN: return KEY_ENTER;  case SDLK_BACKSPACE: return 8;
             default: break;

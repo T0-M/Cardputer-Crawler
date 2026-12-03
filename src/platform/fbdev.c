@@ -18,7 +18,9 @@
 enum { EVK_UP = KEY_UP, EVK_DOWN = KEY_DOWN, EVK_LEFT = KEY_LEFT, EVK_RIGHT = KEY_RIGHT,
        EVK_ESC = KEY_ESC, EVK_ENTER = KEY_ENTER, EVK_KPENTER = KEY_KPENTER, EVK_TAB = KEY_TAB,
        EVK_LSHIFT = KEY_LEFTSHIFT, EVK_RSHIFT = KEY_RIGHTSHIFT, EVK_FN = KEY_FN, EVK_A = KEY_A,
-       EVK_F = KEY_F, EVK_X = KEY_X, EVK_Z = KEY_Z, EVK_C = KEY_C };
+       EVK_F = KEY_F, EVK_X = KEY_X, EVK_Z = KEY_Z, EVK_C = KEY_C, EVK_B = KEY_B, EVK_N = KEY_N,
+       EVK_K = KEY_K, EVK_M = KEY_M, EVK_L = KEY_L,
+       EVK_INSERT = KEY_INSERT, EVK_END = KEY_END, EVK_HOME = KEY_HOME, EVK_PGUP = KEY_PAGEUP, EVK_PGDN = KEY_PAGEDOWN };
 #undef KEY_UP
 #undef KEY_DOWN
 #undef KEY_LEFT
@@ -120,27 +122,44 @@ static void load_tca_keymap(void) {
     if (debug) fprintf(stderr, "crawler: %d keymap entries from %s\n", n, TCA_KEYMAP_PATH);
 }
 
+/* Shift on the CardputerZero is sticky: a tap applies to the next key only, so the
+   release can arrive before that key. A Shift tapped on its own counts for the next key. */
+static int shift_once = 0, shift_used = 0;
+
 /* evdev code -> platform key, or KEY_NONE */
 static int translate(unsigned code, int is_tca) {
-    /* the CardputerZero's printed arrows: Fn + F X Z C (the launcher uses the same letters) */
+    int shifted = shift_down || shift_once;
+    /* the CardputerZero's Fn layer (printed in orange): F X Z C arrows, B Insert, K Home,
+       N End, L PgUp, M PgDn. The keyboard may send these codes itself (Fn held or locked)
+       or send Fn and the letter: take both. */
     if (fn_down) switch (code) {
     case EVK_F: code = EVK_UP; break;
     case EVK_X: code = EVK_DOWN; break;
     case EVK_Z: code = EVK_LEFT; break;
     case EVK_C: code = EVK_RIGHT; break;
+    case EVK_B: code = EVK_INSERT; break;
+    case EVK_N: code = EVK_END; break;
+    case EVK_K: code = EVK_HOME; break;
+    case EVK_L: code = EVK_PGUP; break;
+    case EVK_M: code = EVK_PGDN; break;
     }
     switch (code) {
     case EVK_UP: return KEY_UP;
     case EVK_DOWN: return KEY_DOWN;
-    case EVK_LEFT: return shift_down ? KEY_S_LEFT : KEY_LEFT;
-    case EVK_RIGHT: return shift_down ? KEY_S_RIGHT : KEY_RIGHT;
+    case EVK_LEFT: return shifted ? KEY_S_LEFT : KEY_LEFT;
+    case EVK_RIGHT: return shifted ? KEY_S_RIGHT : KEY_RIGHT;
+    /* strafe without Shift, so it works with Fn locked on: Fn+B (Ins) left, Fn+N (End) right;
+       Home and PgUp (Fn+K, Fn+L) do the same for the other hand */
+    case EVK_INSERT: case EVK_HOME: return KEY_S_LEFT;
+    case EVK_END: case EVK_PGUP: return KEY_S_RIGHT;
+    case EVK_PGDN: return KEY_NONE;
     case EVK_ESC: return KEY_ESC;
     case EVK_ENTER: case EVK_KPENTER: return KEY_ENTER;
     case EVK_TAB: return KEY_TAB;
     }
     if (is_tca)
         for (int i = 0; i < ntca; i++) if (tca[i].code == code) return (unsigned char)tca[i].ch;
-    if (code < sizeof us_lo - 1) return (unsigned char)(shift_down ? us_hi : us_lo)[code];
+    if (code < sizeof us_lo - 1) return (unsigned char)(shifted ? us_hi : us_lo)[code];
     return KEY_NONE;
 }
 
@@ -288,10 +307,15 @@ static int read_evdev_key(int i) {
     ssize_t n;
     while (key == KEY_NONE && (n = read(kfd[i], &ev, sizeof ev)) == (ssize_t)sizeof ev) {
         if (ev.type != EV_KEY) continue;
-        if (ev.code == EVK_LSHIFT || ev.code == EVK_RSHIFT) { shift_down = ev.value != 0; continue; }
+        if (ev.code == EVK_LSHIFT || ev.code == EVK_RSHIFT) {
+            if (ev.value == 1) { shift_down = 1; shift_used = 0; }
+            else if (ev.value == 0) { shift_down = 0; if (!shift_used) shift_once = 1; }   /* a tap: the next key */
+            continue;
+        }
         if (ev.code == EVK_FN) { fn_down = ev.value != 0; continue; }
         if (ev.value != 1) continue;               /* presses only: no auto-repeat, no releases */
         key = translate(ev.code, kfd_tca[i]);
+        shift_used = 1; shift_once = 0;
         if (debug) fprintf(stderr, "crawler: key code %u shift %d fn %d -> %d '%c'\n", ev.code, shift_down, fn_down,
                            key, key > 32 && key < 127 ? key : ' ');
     }
