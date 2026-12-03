@@ -12,9 +12,10 @@
    `<` `>` stairs, `:` look here, `;` look ahead, `.` rest, `s` search, `k` kick, `F` fight, `o` `c` doors, `\` discoveries, `h` log, `Tab` minimap, `M` map, `O` creatures as tiles or letters.
    `S` (Shift+s) saves and quits back to the launcher (Esc opens a menu with new game, save and quit, and help); starting Crawler again carries on where you left off. Holding Esc for about 3 seconds also closes it (that's the launcher's own exit).
 
-## New in 0.6.7: larger text
+## New in 0.6.7: larger text, clearer stairs on the maps
 - The message line at the top, prompts, the inventory and every other menu use a larger 6x10 font (from 5x8). A message too long for the line in the larger font is shown in the small one, so nothing is cut off.
 - Menus show 10 lines a page instead of 13; space turns the page.
+- Stairs on the minimap and the full map are drawn as an arrow: pointing up for stairs up, down for stairs down.
 
 ## New in 0.6.6: the Esc menu
 - Press **Esc** during play for a menu: **n** new game (it asks first, because the current game is lost), **s** save and quit, **h** help with all the keys. Esc again closes it.

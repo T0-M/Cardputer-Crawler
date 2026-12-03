@@ -133,8 +133,13 @@ static void draw_map(const Game *g, uint8_t fb[SCR_H][SCR_W], int ox, int oy, in
             if (wallish(game_tile(g, mx + 1, my))) line(fb, x + cw - 1, y, x + cw - 1, y + ch - 1, PAL_MAPINK);
             if (t == T_DOOR_C) rect(fb, x + 1, y + 1, x + cw - 2, y + ch - 2, PAL_DOOR);
             if (t == T_DOOR_O) { rect(fb, x, y, x + 1, y + ch - 1, PAL_DOOR); }
-            if (t == T_DOWN || t == T_UP)
-                for (int k = 0; k < 3; k++) line(fb, x + 1 + k * (cw - 2) / 3, y + 1 + k * (ch - 2) / 3, x + cw - 2, y + 1 + k * (ch - 2) / 3, PAL_MAPINK);
+            if (t == T_DOWN || t == T_UP) {     /* an inked arrow filling the square: which way the stairs go */
+                static const uint8_t ARW[8] = { 0x18, 0x3c, 0x7e, 0xff, 0x18, 0x18, 0x18, 0x18 };   /* up; bit 7 = left */
+                for (int yy = 0; yy < ch; yy++) for (int xx = 0; xx < cw; xx++) {
+                    int r = yy * 8 / ch, b = xx * 8 / cw;
+                    if (ARW[r] >> (7 - b) & 1) put(fb, x + xx, t == T_DOWN ? y + ch - 1 - yy : y + yy, PAL_MAPINK);   /* short cells lose shaft, not tip */
+                }
+            }
             if (t == T_TREE && game_tree_kind(mx, my) == TREE_PINE) {   /* a little fir */
                 int c = x + cw / 2, h = ch - 2;
                 for (int r = 0; r < h; r++) { int w = r * (cw - 1) / (2 * h); line(fb, c - w, y + 1 + r, c + w, y + 1 + r, r == h - 1 || w == 0 ? PAL_MAPINK : PAL_PARCH0 + 1); put(fb, c - w, y + 1 + r, PAL_MAPINK); put(fb, c + w, y + 1 + r, PAL_MAPINK); }
