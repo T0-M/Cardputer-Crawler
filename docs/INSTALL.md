@@ -1,16 +1,20 @@
-# Installing on the CardputerZero (v0.6.4)
+# Installing on the CardputerZero (v0.6.5)
 
 1. Copy the arm64 .deb to the device and install it (it replaces earlier versions):
    ```sh
-   scp cardputer-crawler_0.6.4_arm64.deb pi@<device-ip>:/tmp/
-   ssh pi@<device-ip> "sudo apt install /tmp/cardputer-crawler_0.6.4_arm64.deb"
+   scp cardputer-crawler_0.6.5_arm64.deb pi@<device-ip>:/tmp/
+   ssh pi@<device-ip> "sudo apt install /tmp/cardputer-crawler_0.6.5_arm64.deb"
    ```
 2. A **Crawler** card with a stone-archway icon appears in the launcher within a few seconds. Select it and press Enter.
    If it doesn't show up, run `systemctl --user restart APPLaunch.service` on the device.
-3. Keys: **Fn+F** forward, **Fn+X** back, **Fn+Z / Fn+C** turn, Shift+Fn+Z/C (or `[` `]`) strafe.
+3. Keys: **Fn+F** forward, **Fn+X** back, **Fn+Z / Fn+C** turn, **Fn+B / Fn+N** (Ins / End) strafe left / right, which also works with Fn locked on (Shift+Fn+Z/C and `[` `]` still work too).
    NetHack keys for the rest: `,` pick up, Enter picks up, steps through a gate, takes the stairs, talks, or opens the door ahead, `d` drop, `i` inventory, `e` eat, `q` drink, `r` read, `t` throw, `w` wield, `W` wear, `T` take off,
    `<` `>` stairs, `:` look here, `;` look ahead, `.` rest, `s` search, `k` kick, `F` fight, `o` `c` doors, `\` discoveries, `h` log, `Tab` minimap, `M` map, `O` creatures as tiles or letters.
    `S` (Shift+s) saves and quits back to the launcher; starting Crawler again carries on where you left off. Holding Esc for about 3 seconds also closes it (that's the launcher's own exit).
+
+## New in 0.6.5: strafing that works with Fn locked
+- Strafe with **Fn+B** (Ins) for left and **Fn+N** (End) for right: the next two keys along from Fn+C. With Fn locked on (tap Fn twice), that's just B and N. Fn+K / Fn+L (Home / PgUp) do the same.
+- Shift taps now count for the next key, as the keyboard intends, so Shift then Fn+Z/C strafes too.
 
 ## New in 0.6.4: throwing
 - `t` throws one of anything you're not wearing, straight ahead the way you face. You see it fly.

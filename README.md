@@ -37,7 +37,7 @@ Movement uses the CardputerZero's printed arrows (**Fn + F X Z C**, or the arrow
 | Fn+X / ↓ | back | | `d` | drop |
 | Fn+Z / ← | turn left | | `i` | inventory |
 | Fn+C / → | turn right | | `e` `q` `r` | eat, drink (quaff), read |
-| Shift+Fn+Z/C, `[` `]` | strafe left / right | | `w` `W` `T` | wield, wear, take off |
+| Fn+B / Fn+N (Ins / End), Shift+Fn+Z/C, `[` `]` | strafe left / right | | `w` `W` `T` | wield, wear, take off |
 | `<` `>` | climb / descend stairs | | `:` | look here |
 | `F` | fight ahead (even if empty) | | `;` or `L` | look at the square ahead |
 | `.` or `s` | rest / search one turn | | `\` | discoveries |

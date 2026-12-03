@@ -5,7 +5,7 @@
 #   make golden    regenerate the golden screenshots after an intended visual change
 #   make deb       static arm64 + armhf .deb packages (cross compilers + dpkg-deb) -> dist/
 CC      ?= cc
-VERSION ?= 0.6.4
+VERSION ?= 0.6.5
 CFLAGS  ?= -std=c11 -O2 -Wall -Wextra
 LDLIBS  = -lm
 CORE    = src/core/game.c src/core/items.c src/core/mklev.c src/core/obj.c src/core/monst.c src/core/rng.c src/core/overworld.c src/core/talk.c src/core/save.c
@@ -32,12 +32,17 @@ bin/crawler-headless: $(COMMON) src/platform/null.c src/*/*.h src/*.h
 	@mkdir -p bin
 	$(CC) $(CFLAGS) -o $@ $(COMMON) src/platform/null.c $(LDLIBS)
 
+bin/test_keys: tests/test_keys.c src/platform/fbdev.c src/platform/platform.h
+	@mkdir -p bin
+	$(CC) -std=c11 -O2 -o $@ tests/test_keys.c
+
 bin/test_core: tests/test_core.c $(CORE) src/core/*.h
 	@mkdir -p bin
 	$(CC) $(CFLAGS) -o $@ tests/test_core.c $(CORE) $(LDLIBS)
 
-test: bin/test_core bin/crawler-headless
+test: bin/test_core bin/test_keys bin/crawler-headless
 	./bin/test_core
+	./bin/test_keys
 	sh tests/golden.sh check
 
 golden: bin/crawler-headless
