@@ -130,9 +130,9 @@ static uint8_t obj_colour(const Game *g, const Obj *o) {
 }
 int game_thing_at(const Game *g, int x, int y, Thing *t) {
     Monster *m = mon_at((Game *)g, x, y);
-    if (m) { *t = (Thing){ SPECIES[m->sp].sym, m->npc ? (uint8_t)npc_colour(m->npc) : SPECIES[m->sp].colour, 1, x, y }; return 1; }
+    if (m) { *t = (Thing){ SPECIES[m->sp].sym, m->npc ? (uint8_t)npc_colour(m->npc) : SPECIES[m->sp].colour, 1, x, y, m->sp, m->npc, m->facing }; return 1; }
     int i = floor_top(g, x, y);
-    if (i >= 0) { *t = (Thing){ obj_glyph(g->floor[i].type), obj_colour(g, &g->floor[i]), 0, x, y }; return 1; }
+    if (i >= 0) { *t = (Thing){ obj_glyph(g->floor[i].type), obj_colour(g, &g->floor[i]), 0, x, y, -1, 0, 0 }; return 1; }
     return 0;
 }
 int game_things(const Game *g, Thing *out, int max) {
@@ -140,12 +140,12 @@ int game_things(const Game *g, Thing *out, int max) {
     for (int i = 0; i < g->n_floor && n < max; i++) {
         const Obj *o = &g->floor[i];
         if (!mon_at((Game *)g, o->x, o->y) && floor_top(g, o->x, o->y) == i)
-            out[n++] = (Thing){ obj_glyph(o->type), obj_colour(g, o), 0, o->x, o->y };
+            out[n++] = (Thing){ obj_glyph(o->type), obj_colour(g, o), 0, o->x, o->y, -1, 0, 0 };
     }
     for (int i = 0; i < g->n_mon && n < max; i++)
         if (g->mon[i].alive)
             out[n++] = (Thing){ SPECIES[g->mon[i].sp].sym, g->mon[i].npc ? (uint8_t)npc_colour(g->mon[i].npc) : SPECIES[g->mon[i].sp].colour,
-                                1, g->mon[i].x, g->mon[i].y };
+                                1, g->mon[i].x, g->mon[i].y, g->mon[i].sp, g->mon[i].npc, g->mon[i].facing };
     return n;
 }
 

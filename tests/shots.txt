@@ -25,3 +25,7 @@ gen_moor_map|3|M
 gen_inn_inside|3|]\U\U\U\U\U\U\U\U\U\U\U\U\L\U\U\n\n\n\n\U\U\U\R
 gen_talk|3|]\U\U\U\U\U\U\U\U\U\U\U\U\L\U\U\n\n\n\n\U\U\U\U2\D\D
 gen_road_east|3|\U\U\U\R\U\U\U\U\U\U\U\U\U\U\U\U\U\U\U\U\U\U\U\U\U\U
+fight_ascii|1|FFFF|--ascii
+toggle_to_ascii|1|FFFFO
+gen_town_gate|3|\U\U\U\U\U
+gen_town_gate_ascii|3|\U\U\U\U\U|--ascii

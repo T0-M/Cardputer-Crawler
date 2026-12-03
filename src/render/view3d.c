@@ -5,6 +5,9 @@
 #include "noise.h"
 #include "palette.h"
 #include "font5x8.h"
+#define TILES_WANT_PIXELS
+#include "tiles.h"
+#include "../core/monst.h"
 #include <math.h>
 #include <string.h>
 
@@ -14,6 +17,18 @@ static uint8_t G_mat[VIEW_H][MAXW];
 static float  G_z[VIEW_H][MAXW];
 static uint32_t G_oid[VIEW_H][MAXW];
 static float  G_err[2][MAXW + 2];
+static int16_t G_fix[VIEW_H][MAXW];   /* >= 0: a fixed palette index (creature tiles), drawn as is */
+
+int render_ascii_creatures = 0;
+/* tiles.h lists every species in SPECIES order, then the townsfolk in talk.c order */
+#define N_TOWNSFOLK 4
+_Static_assert(TILE_COUNT == SP_COUNT + N_TOWNSFOLK, "assets/tiles/creatures.txt must have a tile per species and townsperson");
+static int tile_of(const Thing *e) {
+    if (!e->is_monster || e->sp < 0 || e->sp >= SP_COUNT) return -1;
+    if (e->npc >= 1 && e->npc <= N_TOWNSFOLK) return SP_COUNT - 1 + e->npc;
+    return e->sp;
+}
+static const uint8_t BAYER2[2][2] = { { 0, 2 }, { 3, 1 } };
 
 /* per-look shape: brick rows per wall, bricks per square, floor slabs per square, beams, moss */
 typedef struct { float rows, bw, fs; int beams, moss; } Look;
@@ -390,10 +405,35 @@ void view3d_draw(const Game *g, uint8_t fb[SCR_H][SCR_W], int vw) {
     }
     for (int a = 0; a < n; a++) for (int b = a + 1; b < n; b++)
         if (dist[b] > dist[a]) { float tz = dist[a]; dist[a] = dist[b]; dist[b] = tz; int ti = order[a]; order[a] = order[b]; order[b] = ti; }
+    for (int y = 0; y < VIEW_H; y++) for (int x = 0; x < vw; x++) G_fix[y][x] = -1;
     for (int k = 0; k < n; k++) {
         const Thing *e = &th[order[k]];
         float rx = e->x + 0.5f - camx, ry = e->y + 0.5f - camy;
         float z = dist[k], xx = rx * rgx + ry * rgy;
+        int ti = render_ascii_creatures ? -1 : tile_of(e);
+        if (ti >= 0) {
+            /* a 16x16 tile, one square tall, standing on the floor; crisp (nearest) pixels in the
+               tile's own colours, dimmed in three steps with distance and darkness */
+            float cs = f / 16 / z, sxc = cx + f * xx / z, bot = cy + f * 0.5f / z;
+            float ax0 = sxc - 8 * cs, ay0 = bot - 16 * cs;
+            float lv = (1.0f - light_at(g, e->x, e->y, z) * 1.1f) * 4;   /* 0 bright .. 2 dim */
+            lv = lv < 0 ? 0 : lv > 2 ? 2 : lv;
+            int lv0 = (int)lv; float fr = lv - lv0;
+            /* tiles face left; mirror one that faces to our right */
+            int flip = DIR_DX[e->facing] * rgx + DIR_DY[e->facing] * rgy > 0;
+            for (int y = ay0 < 0 ? 0 : (int)ay0; y < VIEW_H && y < (int)bot + 1; y++)
+                for (int x = ax0 < 0 ? 0 : (int)ax0; x < vw && x < (int)(ax0 + 16 * cs + 1); x++) {
+                    if (z >= G_z[y][x]) continue;
+                    float u = (x + 0.5f - ax0) / cs, v = (y + 0.5f - ay0) / cs;
+                    if (u < 0 || u >= 16 || v < 0 || v >= 16) continue;
+                    int c = TILE_PIX[ti][(int)v][flip ? 15 - (int)u : (int)u];
+                    if (!c) continue;
+                    int l = lv0 + (lv0 < 2 && fr * 4 > BAYER2[y & 1][x & 1] + 0.5f);
+                    G_fix[y][x] = (int16_t)(TILE_BASE + l * 32 + c - 1);
+                    G_lum[y][x] = 0.5f; G_mat[y][x] = M_STONE; G_z[y][x] = z; G_oid[y][x] = 50u + (uint32_t)order[k];
+                }
+            continue;
+        }
         float h = e->is_monster ? 0.78f : 0.26f;
         float ph = f * h / z, pw = ph * 5.0f / 8.0f;
         float sxc = cx + f * xx / z, bot = cy + f * 0.5f / z;
@@ -435,7 +475,7 @@ void view3d_draw(const Game *g, uint8_t fb[SCR_H][SCR_W], int vw) {
                 if (y + 1 < VIEW_H && G_oid[y + 1][x] != o && G_z[y][x] <= G_z[y + 1][x]) ink = 1;
                 if (y > 0 && G_oid[y - 1][x] != o && G_z[y][x] < G_z[y - 1][x]) ink = 1;
             }
-            fb[VIEW_Y + y][x] = ink ? PAL_INK : pal_ramp(G_mat[y][x], q);
+            fb[VIEW_Y + y][x] = ink ? PAL_INK : G_fix[y][x] >= 0 ? (uint8_t)G_fix[y][x] : pal_ramp(G_mat[y][x], q);
         }
     }
 }

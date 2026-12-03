@@ -1,16 +1,20 @@
-# Installing on the CardputerZero (v0.5.2)
+# Installing on the CardputerZero (v0.6.0)
 
 1. Copy the arm64 .deb to the device and install it (it replaces earlier versions):
    ```sh
-   scp cardputer-crawler_0.5.2_arm64.deb pi@<device-ip>:/tmp/
-   ssh pi@<device-ip> "sudo apt install /tmp/cardputer-crawler_0.5.2_arm64.deb"
+   scp cardputer-crawler_0.6.0_arm64.deb pi@<device-ip>:/tmp/
+   ssh pi@<device-ip> "sudo apt install /tmp/cardputer-crawler_0.6.0_arm64.deb"
    ```
 2. A **Crawler** card with a stone-archway icon appears in the launcher within a few seconds. Select it and press Enter.
    If it doesn't show up, run `systemctl --user restart APPLaunch.service` on the device.
 3. Keys: **Fn+F** forward, **Fn+X** back, **Fn+Z / Fn+C** turn, Shift+Fn+Z/C (or `[` `]`) strafe.
    NetHack keys for the rest: `,` pick up, Enter picks up, steps through a gate, takes the stairs, talks, or opens the door ahead, `d` drop, `i` inventory, `e` eat, `q` drink, `r` read, `w` wield, `W` wear, `T` take off,
-   `<` `>` stairs, `:` look here, `;` look ahead, `.` rest, `s` search, `k` kick, `F` fight, `o` `c` doors, `\` discoveries, `h` log, `Tab` minimap, `M` map.
+   `<` `>` stairs, `:` look here, `;` look ahead, `.` rest, `s` search, `k` kick, `F` fight, `o` `c` doors, `\` discoveries, `h` log, `Tab` minimap, `M` map, `O` creatures as tiles or letters.
    `S` (Shift+s) quits back to the launcher. Holding Esc for about 3 seconds also closes it (that's the launcher's own exit).
+
+## New in 0.6.0: creature tiles
+- Monsters and townsfolk are drawn as small pictures (16x16 tiles in the classic roguelike tile style) instead of letters. Every creature has its own tile, and each of the four townsfolk has their own look. Items are still letters.
+- Press `O` (Shift+o) to switch creatures back to NetHack-style letters, and again to switch back. The game remembers your choice next time.
 
 ## New in 0.5.2
 - Scroll of return: read it in the dungeon to go straight back to Fenwold. A gate opens where you read it, and the matching gate by the shrine takes you back down. Brother Aldous sells them for 25 gold, and they turn up rarely in the dungeon.
