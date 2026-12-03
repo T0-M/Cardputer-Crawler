@@ -4,12 +4,17 @@
                       Escapes: \t Tab, \e Esc, \n Enter, \U \D \L \R arrows, \\ backslash
      --shot FILE.ppm  write the frame after --keys to a PPM file and exit
      --bench N        render N frames and print the time per frame, then exit
-     --seed N         RNG seed (default 1); seed + keys reproduce a game exactly
+     --seed N         RNG seed (default: 1 with --keys/--shot/--bench, else the clock);
+                      seed + keys reproduce a game exactly
+     --new            start a new game even if there is a saved one
      --fx N           with --shot: draw frame N of the last input's hit animation
      --testmap        play the fixed test levels instead of generated ones (tests use this)
      --ascii / --tiles   draw creatures as letters / as tiles (default tiles). O switches in game;
-                      the choice is kept in ~/.cardputer-crawler (not read with --shot or --bench) */
-#define _POSIX_C_SOURCE 199309L
+                      the choice is kept in ~/.cardputer-crawler (not read with --shot or --bench)
+   Saving: S saves and quits (so does closing the game from outside); the next start
+   picks the game up again. The save is ~/.cardputer-crawler.sav, or the first writable
+   of the passwd home and /var/tmp if HOME is unset or read-only (launchers vary). */
+#define _POSIX_C_SOURCE 200809L
 #include "core/game.h"
 #include "render/render.h"
 #include "platform/platform.h"
@@ -18,6 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 
 static uint8_t FB[SCR_H][SCR_W], BASE[SCR_H][SCR_W];
 
@@ -45,10 +51,56 @@ static void fx_base(Game *g, int frame, uint8_t fb[SCR_H][SCR_W]) {
     if (show) m->alive = 0;
 }
 
+/* where our files live: $HOME, else the passwd home, else /var/tmp - the first that is a
+   writable directory. A launcher may start us with HOME unset, or set to somewhere read-only. */
+static int dir_ok(const char *d) { return d && *d && access(d, W_OK | X_OK) == 0; }
+static int passwd_home(char *buf, size_t n) {      /* our own line of /etc/passwd, field 6 */
+    FILE *f = fopen("/etc/passwd", "r"); char line[512]; int found = 0;
+    if (!f) return 0;
+    unsigned uid = (unsigned)getuid();
+    while (!found && fgets(line, sizeof line, f)) {
+        char *fld[7] = { 0 }; int k = 0; char *p = line;
+        fld[k++] = p;
+        while (*p && k < 7) { if (*p == ':') { *p = 0; fld[k++] = p + 1; } p++; }
+        if (k < 7 || (unsigned)strtoul(fld[2], NULL, 10) != uid) continue;
+        snprintf(buf, n, "%s", fld[5]); found = buf[0] != 0;
+    }
+    fclose(f);
+    return found;
+}
+static int data_dirs(char dirs[3][200]) {           /* candidates in order of preference */
+    int n = 0; const char *h = getenv("HOME");
+    if (h && *h) snprintf(dirs[n++], 200, "%s", h);
+    if (passwd_home(dirs[n], 200) && (n == 0 || strcmp(dirs[n], dirs[0]))) n++;
+    snprintf(dirs[n++], 200, "/var/tmp");
+    return n;
+}
+static void data_path(char *buf, size_t n, const char *name) {
+    char d[3][200]; int nd = data_dirs(d), i = 0;
+    while (i < nd - 1 && !dir_ok(d[i])) i++;
+    snprintf(buf, n, "%.199s/%s", d[i], name);
+}
+
 /* options that belong to the player, not the game: kept in ~/.cardputer-crawler */
-static void options_path(char *buf, size_t n) {
-    const char *h = getenv("HOME");
-    snprintf(buf, n, "%s/.cardputer-crawler", h && *h ? h : ".");
+static void options_path(char *buf, size_t n) { data_path(buf, n, ".cardputer-crawler"); }
+
+/* the saved game: restored (and removed, so a game is played once) at start, written on quit */
+#define SAVE_NAME ".cardputer-crawler.sav"
+static char restored_from[300];                   /* removed once the screen is up */
+static int restore_any(Game *g) {
+    char d[3][200]; int nd = data_dirs(d);
+    for (int i = 0; i < nd; i++) {
+        snprintf(restored_from, sizeof restored_from, "%.199s/%s", d[i], SAVE_NAME);
+        if (game_restore(g, restored_from) == 0) return 1;
+    }
+    restored_from[0] = 0;
+    return 0;
+}
+static int save_now(const Game *g) {
+    char p[300]; data_path(p, sizeof p, SAVE_NAME);
+    if (game_save(g, p) == 0) return 0;
+    fprintf(stderr, "cardputer-crawler: could not save to %s\n", p);
+    return -1;
 }
 static void options_load(void) {
     char p[512], line[128]; options_path(p, sizeof p);
@@ -95,23 +147,28 @@ static void feed(Game *g, const char *keys) {
 }
 
 int main(int argc, char **argv) {
-    int scale = 3, bench = 0, fx = -1, ascii = -1; unsigned long long seed = 1; const char *keys = NULL, *shot = NULL;
+    int scale = 3, bench = 0, fx = -1, ascii = -1, fresh = 0, seeded = 0; unsigned long long seed = 1; const char *keys = NULL, *shot = NULL;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--scale") && i + 1 < argc) scale = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--keys") && i + 1 < argc) keys = argv[++i];
         else if (!strcmp(argv[i], "--shot") && i + 1 < argc) shot = argv[++i];
         else if (!strcmp(argv[i], "--bench") && i + 1 < argc) bench = atoi(argv[++i]);
-        else if (!strcmp(argv[i], "--seed") && i + 1 < argc) seed = strtoull(argv[++i], NULL, 10);
+        else if (!strcmp(argv[i], "--seed") && i + 1 < argc) seed = strtoull(argv[++i], NULL, 10), seeded = 1;
         else if (!strcmp(argv[i], "--fx") && i + 1 < argc) fx = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--testmap")) game_test_map = 1;
+        else if (!strcmp(argv[i], "--new")) fresh = 1;
         else if (!strcmp(argv[i], "--ascii")) ascii = 1;
         else if (!strcmp(argv[i], "--tiles")) ascii = 0;
-        else { fprintf(stderr, "usage: %s [--scale N] [--keys STR] [--shot FILE.ppm] [--bench N] [--seed N] [--fx N] [--testmap] [--ascii|--tiles]\n", argv[0]); return 2; }
+        else { fprintf(stderr, "usage: %s [--scale N] [--keys STR] [--shot FILE.ppm] [--bench N] [--seed N] [--fx N] [--testmap] [--new] [--ascii|--tiles]\n", argv[0]); return 2; }
     }
     if (!shot && !bench) { options_load(); save_opts = 1; }
     if (ascii >= 0) render_ascii_creatures = ascii;
     static Game g;
-    game_init(&g, seed);
+    int play = !shot && !bench && !keys;          /* a real game: saves count */
+    if (!play || game_test_map || fresh || !restore_any(&g)) {
+        if (play && !seeded) seed = (unsigned long long)time(NULL) ^ ((unsigned long long)getpid() << 16);
+        game_init(&g, seed);
+    }
     render_init();
     if (keys) feed(&g, keys);
     if (shot) {
@@ -127,13 +184,23 @@ int main(int argc, char **argv) {
         printf("%.2f ms per frame (%d frames)\n", ms, bench);
         return 0;
     }
-    if (plat_init(SCR_W, SCR_H, scale) != 0) return 1;
-    while (!g.quit) {
+    if (plat_init(SCR_W, SCR_H, scale) != 0) return 1;   /* a save we read stays put */
+    if (restored_from[0]) remove(restored_from);
+    for (;;) {
         render_frame(&g, FB);
         plat_present(&FB[0][0], render_palette(), SCR_W, SCR_H);
         int k = plat_getkey();
-        if (k == KEY_QUIT) break;          /* signal, or every input gone */
+        if (k == KEY_QUIT) {               /* signal, or every input gone: keep the game */
+            if (play && !game_test_map && g.state == STATE_PLAY) save_now(&g);
+            break;
+        }
         if (!front_key(&g, k)) game_input(&g, keymap_command(k), k < 256 ? k : 0);
+        if (g.quit) {                      /* S: save and quit (after death: just quit) */
+            if (!play || game_test_map || g.state != STATE_PLAY || save_now(&g) == 0) break;
+            g.quit = 0;
+            pline(&g, "The game could not be saved, so it goes on.");
+            continue;
+        }
         int nf = render_fx_frames(&g);
         if (nf) {                          /* hit animations: render once, overlay each frame */
             struct timespec ts = { 0, FX_MS * 1000000L };

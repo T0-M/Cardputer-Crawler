@@ -11,3 +11,4 @@ static uint64_t next(void) {          /* splitmix64 */
 int rn2(int x) { return x <= 0 ? 0 : (int)(next() % (uint64_t)x); }
 int rnd(int x) { return x <= 0 ? 1 : rn2(x) + 1; }
 int dice(int n, int x) { int t = 0; for (int i = 0; i < n; i++) t += rnd(x); return t; }
+void rng_set_state(uint64_t s) { S = s ? s : 1; }

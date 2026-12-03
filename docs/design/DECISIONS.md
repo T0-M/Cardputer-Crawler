@@ -50,3 +50,4 @@ Log of design decisions: date, decision, reason. Newest at the bottom.
 | 2026-12-02 | **Old Wenna identifies items for 15 gold** each | admin: "have one of the NPCs be able to identify items (at a cost)" |
 | 2026-12-02 | **Quieter moor**: at most 3 wild animals, none within 6 squares of the walls or 3 of the road, no packs, arrivals 1 in 200 turns | admin: "there's too many creatures near town" |
 | 2026-12-02 | **Three tree kinds** (broadleaf, pine, birch), grouped in stands by a fixed hash | admin: "have different varieties of trees, e.g. pine trees" |
+| 2026-12-03 | **Saved games**: S (or the launcher closing the game) saves to `~/.cardputer-crawler.sav`, falling back to the passwd home or /var/tmp; the next start restores and removes it (single save, as DESIGN says). New games take a clock seed | admin: "using S to save quits the game … but when you start the game again, it doesn't load the last game" |
