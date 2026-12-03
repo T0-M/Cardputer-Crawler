@@ -35,6 +35,20 @@ static const char *const OVERWORLD[MAP_H] = {
 /* townsfolk: NPC table index (talk.c), where they stand */
 static const int TOWNSFOLK[][3] = { { 0, 7, 5 }, { 1, 18, 5 }, { 2, 12, 11 }, { 3, 5, 10 } };
 
+/* tree kinds come in stands: a coarse patch decides whether pines lead there, then each
+   square picks within it. No RNG, so the same square is always the same tree. */
+static float h2(int x, int y, int s) {
+    uint32_t h = (uint32_t)x * 374761393u + (uint32_t)y * 668265263u + (uint32_t)s * 2246822519u;
+    h = (h ^ (h >> 13)) * 1274126177u; h ^= h >> 16;
+    return (h & 0xffffff) / 16777216.0f;
+}
+int game_tree_kind(int x, int y) {
+    float stand = h2(x / 4, y / 3, 1), me = h2(x, y, 2);
+    if (me < (stand < 0.45f ? 0.75f : 0.18f)) return TREE_PINE;
+    if (me > 0.86f) return TREE_BIRCH;
+    return TREE_BROAD;
+}
+
 const char *game_place(const Game *g) { return g->dlvl == 0 ? "Fenwold Moor" : NULL; }
 
 void overworld_make(Game *g) {
@@ -56,12 +70,10 @@ void overworld_make(Game *g) {
         m->x = TOWNSFOLK[i][1]; m->y = TOWNSFOLK[i][2];
         m->alive = 1; m->hp = m->hpmax = 20; m->facing = DIR_S; m->movement = NORMAL_SPEED;
     }
-    /* a few animals out on the moor, away from the road south of the gate */
-    for (int k = 0, tries = 0; k < 4 && tries < 200; tries++) {
+    /* two animals out on the moor, well away from the walls and the road */
+    for (int k = 0, tries = 0; k < 2 && tries < 400; tries++) {
         int x = rn2(MAP_W), y = rn2(MAP_H);
-        char t = g->tile[y][x];
-        if ((t != T_GRASS && t != T_BRUSH) || (g->flags[y][x] & F_TOWN) || mon_at(g, x, y)) continue;
-        if (abs(x - 12) + abs(y - 17) < 12) continue;
+        if (!moor_wild_ok(g, x, y) || mon_at(g, x, y)) continue;
         spawn_monster(g, x, y, rn2(2));
         k++;
     }

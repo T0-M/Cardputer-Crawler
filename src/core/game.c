@@ -186,7 +186,7 @@ void spawn_monster(Game *g, int x, int y, int asleep) {
     int sp = rndmonst(g);
     add_mon(g, sp, x, y, asleep);
     int grp = SPECIES[sp].grp;
-    if (grp == GRP_NONE) return;
+    if (grp == GRP_NONE || g->dlvl == 0) return;      /* animals on the moor come alone */
     int cnt = rnd(grp == GRP_SMALL ? 3 : 10);
     cnt /= g->xl < 3 ? 4 : g->xl < 5 ? 2 : 1;
     if (!cnt) cnt = 1;
@@ -724,12 +724,28 @@ static void regen_hp(Game *g) {   /* allmain.c: regen_hp, level <= 9 branch */
 }
 /* the hero has spent NORMAL_SPEED; run the world until it is the hero's turn again */
 void turn_effects(Game *g);           /* items.c: hunger, sickness, timers, rot */
+/* where a wild animal may appear on the moor: open ground well away from the town walls
+   (6 squares) and the road (3 squares), so the way to the cistern stays fairly quiet */
+int moor_wild_ok(const Game *g, int x, int y) {
+    char t = game_tile(g, x, y);
+    if ((t != T_GRASS && t != T_BRUSH) || (g->flags[y][x] & F_TOWN)) return 0;
+    int dx = x < 3 ? 3 - x : x > 22 ? x - 22 : 0, dy = y < 2 ? 2 - y : y > 12 ? y - 12 : 0;
+    if ((dx > dy ? dx : dy) < 6) return 0;
+    for (int j = -3; j <= 3; j++) for (int i = -3; i <= 3; i++) if (game_tile(g, x + i, y + j) == T_ROAD) return 0;
+    return 1;
+}
+int moor_wild_count(const Game *g) {
+    int n = 0;
+    for (int i = 0; i < g->n_mon; i++) n += g->mon[i].alive && !g->mon[i].npc;
+    return n;
+}
 static void spawn_far(Game *g) {      /* somewhere you can't see, away from you */
     if (g->n_mon >= MAX_MON - 4) return;
+    if (g->dlvl == 0 && moor_wild_count(g) >= MOOR_MAX_WILD) return;
     for (int t = 0; t < 60; t++) {
         int x = rn2(MAP_W), y = rn2(MAP_H);
         char t = g->tile[y][x];
-        if (g->dlvl == 0 ? ((t != T_GRASS && t != T_BRUSH) || (g->flags[y][x] & F_TOWN)) : t != T_FLOOR) continue;
+        if (g->dlvl == 0 ? !moor_wild_ok(g, x, y) : t != T_FLOOR) continue;
         if (mon_at(g, x, y)) continue;
         if (abs(x - g->px) + abs(y - g->py) < 10 || can_see_spot(g, x, y)) continue;
         spawn_monster(g, x, y, 0);
@@ -762,7 +778,7 @@ void run_world(Game *g) {
             g->turn++;
             regen_hp(g);
             turn_effects(g);
-            if (!game_test_map && !rn2(70)) spawn_far(g);   /* allmain.c: new arrivals */
+            if (!game_test_map && !rn2(g->dlvl == 0 ? 200 : 70)) spawn_far(g);   /* allmain.c: new arrivals; rarer on the moor */
         }
     }
 }

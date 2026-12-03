@@ -1,6 +1,7 @@
 /* tests/test_core.c - unit tests: movement, doors, alerts, formulas, speed system,
    combat, death and restart, messages, determinism. */
 #include "../src/core/game.h"
+#include "../src/core/game_int.h"
 #include "../src/core/monst.h"
 #include "../src/core/rng.h"
 #include "../src/core/obj.h"
@@ -362,6 +363,17 @@ int main(void) {
       key(&g, CMD_FIGHT, 'F'); CHECK(g.turn == t0 && msgs_contain(&g, "strike") && m->alive);
       key(&g, CMD_USE, 13); CHECK(g.ui_mode == UI_TALK);
       key(&g, CMD_NONE, 27); CHECK(g.ui_mode == UI_NONE); }
+    /* the moor near town stays quiet: few animals, none near the walls or the road, no packs */
+    { int okc = 0, worst = 0, near = 0;
+      game_init(&g, 3);
+      for (int y = 0; y < MAP_H; y++) for (int x = 0; x < MAP_W; x++) okc += moor_wild_ok(&g, x, y);
+      for (int sd = 1; sd <= 30; sd++) {
+          game_init(&g, (uint64_t)sd); g.hp = g.hpmax = 999;
+          for (int i = 0; i < g.n_mon; i++) if (g.mon[i].alive && !g.mon[i].npc && !moor_wild_ok(&g, g.mon[i].x, g.mon[i].y)) near++;
+          for (int t = 0; t < 300 && g.state == STATE_PLAY; t++) { key(&g, CMD_WAIT, '.'); g.uhunger = 900; g.hp = 999; }
+          int c = moor_wild_count(&g); if (c > worst) worst = c;
+      }
+      CHECK(okc > 60 && near == 0 && worst <= MOOR_MAX_WILD); }
     /* scroll of return: home to town, a gate left behind; the town gate takes you back and closes */
     game_init(&g, 3); to_dungeon(&g); g.n_mon = 0;
     { int sl = give(&g, O_SCR_RETURN, 0, BUC_UNCURSED, 1);

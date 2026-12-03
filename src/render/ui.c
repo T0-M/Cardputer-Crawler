@@ -118,7 +118,10 @@ static void draw_map(const Game *g, uint8_t fb[SCR_H][SCR_W], int ox, int oy, in
             if (t == T_DOOR_O) { rect(fb, x, y, x + 1, y + ch - 1, PAL_DOOR); }
             if (t == T_DOWN || t == T_UP)
                 for (int k = 0; k < 3; k++) line(fb, x + 1 + k * (cw - 2) / 3, y + 1 + k * (ch - 2) / 3, x + cw - 2, y + 1 + k * (ch - 2) / 3, PAL_MAPINK);
-            if (t == T_TREE) {                   /* a little round crown on a stalk */
+            if (t == T_TREE && game_tree_kind(mx, my) == TREE_PINE) {   /* a little fir */
+                int c = x + cw / 2, h = ch - 2;
+                for (int r = 0; r < h; r++) { int w = r * (cw - 1) / (2 * h); line(fb, c - w, y + 1 + r, c + w, y + 1 + r, r == h - 1 || w == 0 ? PAL_MAPINK : PAL_PARCH0 + 1); put(fb, c - w, y + 1 + r, PAL_MAPINK); put(fb, c + w, y + 1 + r, PAL_MAPINK); }
+            } else if (t == T_TREE) {            /* a little round crown on a stalk */
                 int c = x + cw / 2, r = cw / 2 - 1 < 1 ? 1 : cw / 2 - 1;
                 for (int yy = -r; yy <= r; yy++) for (int xx = -r; xx <= r; xx++)
                     if (xx * xx + yy * yy <= r * r) put(fb, c + xx, y + 1 + r + yy, (xx * xx + yy * yy >= (r - 1) * (r - 1)) ? PAL_MAPINK : PAL_PARCH0 + 1);

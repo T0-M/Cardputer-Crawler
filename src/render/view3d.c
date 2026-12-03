@@ -202,7 +202,7 @@ static Skyline skyline(float a) {
     k.hh = 4 + 10 * fbm(k.ca * 3.5f + 2, k.sa * 3.5f + 9, 3);
     return k;
 }
-static float sky_px(const Skyline *k, float a, float hgt, float cy, float f, uint8_t *mat, uint32_t *oid, float *z) {
+static float sky_px(const Skyline *k, float a, float fa, float hgt, float cy, float f, uint8_t *mat, uint32_t *oid, float *z) {
     float ca = k->ca, sa = k->sa, mh = k->mh, hh = k->hh;
     if (hgt < hh) {
         *mat = M_GRASS; *oid = 5; *z = 9e6f;
@@ -215,8 +215,10 @@ static float sky_px(const Skyline *k, float a, float hgt, float cy, float f, uin
         return l;
     }
     *z = 1e9f; *oid = 3; *mat = M_SKY;
-    float da = remainderf(a - SUN_A, 6.2831853f), sy = cy * 0.62f;
-    float dsx = da * f, dsy = hgt - sy, ds = sqrtf(dsx * dsx + dsy * dsy);
+    /* measure the sun in screen pixels (not in angle), so it stays round across the view */
+    float rel = remainderf(SUN_A - fa, 6.2831853f), sy = cy * 0.62f;
+    float dsx = fabsf(rel) < 1.2f ? f * (tanf(remainderf(a - fa, 6.2831853f)) - tanf(rel)) : 1e9f;
+    float dsy = hgt - sy, ds = sqrtf(dsx * dsx + dsy * dsy);
     if (ds < 9) { *mat = M_LETTER0 + CLR_YELLOW; *oid = 7; return ds < 7.5f ? 0.97f : 0.75f; }
     float t = hgt / cy;
     float l = 0.82f - 0.45f * t;
@@ -226,22 +228,59 @@ static float sky_px(const Skyline *k, float a, float hgt, float cy, float f, uin
     return l;
 }
 /* a tree on square (tx,ty), seen at depth z with screen centre sxc */
+/* pine: four drooping tiers of needles on a short trunk */
+static int pine_px(float lx, float ly, float sd, uint8_t *m, float *l) {
+    for (int i = 3; i >= 0; i--) {
+        float b = 0.22f + i * 0.33f, t = b + 0.6f;
+        if (ly < b || ly > t) continue;
+        float fr = (ly - b) / (t - b);
+        float hw = 0.44f * (1 - i * 0.19f) * (1 - fr) * (1 + 0.22f * (vnoise(lx * 14 + sd, ly * 22) - 0.5f));
+        if (fabsf(lx) > hw) continue;
+        *m = M_LEAF;
+        *l = 0.42f - 0.24f * (1 - fr) * (1 - fr) * (1 - fr) - 0.3f * lx + 0.12f * (fbm(lx * 10 + sd, ly * 10, 2) - 0.5f);
+        if (fabsf(lx) > hw - 0.03f) *l -= 0.1f;
+        return 1;
+    }
+    if (fabsf(lx) < 0.05f && ly < 0.4f) { *m = M_WOOD; *l = 0.3f - (lx > 0.01f ? 0.1f : 0); return 1; }
+    return 0;
+}
+/* birch: a pale trunk with dark marks under a small, light crown */
+static int birch_px(float lx, float ly, float sd, uint8_t *m, float *l) {
+    float cr = (lx / 0.34f) * (lx / 0.34f) + ((ly - 1.02f) / 0.36f) * ((ly - 1.02f) / 0.36f);
+    float edge = 1 + 0.5f * (fbm(lx * 6 + sd, ly * 6, 3) - 0.5f);
+    if (cr < edge) {
+        *m = M_LEAF;
+        *l = 0.66f + 0.3f * (fbm(lx * 12 + sd, ly * 12, 2) - 0.5f) - 0.3f * lx + 0.2f * (ly - 1.0f);
+        if (cr > edge - 0.12f) *l -= 0.15f;
+        return 1;
+    }
+    if (fabsf(lx + 0.015f * sinf(ly * 7)) < 0.045f && ly < 0.95f) {
+        *m = M_PLASTER;
+        *l = vnoise(lx * 30 + sd, ly * 18) > 0.72f ? 0.12f : 0.88f - (lx > 0.01f ? 0.2f : 0);
+        return 1;
+    }
+    return 0;
+}
 static void draw_tree(int tx, int ty, float z, float sxc, float f, float cy, int vw, uint32_t oid) {
+    int kind = game_tree_kind(tx, ty);
+    float hgt = kind == TREE_PINE ? 1.75f : kind == TREE_BIRCH ? 1.42f : 1.35f;
     float sc = 0.85f + 0.3f * hash3(tx, ty, 11);
-    float ph = f * 1.35f * sc / z, pw = f * 1.0f * sc / z;
+    float ph = f * hgt * sc / z, pw = f * (kind == TREE_PINE ? 0.9f : 1.0f) * sc / z;
     float bot = cy + f * 0.5f / z;
     int x0 = (int)floorf(sxc - pw / 2), x1 = (int)ceilf(sxc + pw / 2), y0 = (int)floorf(bot - ph);
     float li = 1.0f / (1 + 0.0015f * z * z);
     float sd = (float)(tx * 13 + ty * 7);
     for (int y = y0 < 0 ? 0 : y0; y < VIEW_H && y < (int)bot; y++) {
-        float ly = (bot - (y + 0.5f)) / ph * 1.35f;              /* height above ground, 0..1.35 */
+        float ly = (bot - (y + 0.5f)) / ph * hgt;               /* height above ground, in squares */
         for (int x = x0 < 0 ? 0 : x0; x < vw && x <= x1; x++) {
             if (z >= G_z[y][x]) continue;
             float lx = (x + 0.5f - sxc) / pw;                      /* -0.5..0.5 */
             float cr = (lx / 0.47f) * (lx / 0.47f) + ((ly - 0.88f) / 0.42f) * ((ly - 0.88f) / 0.42f);
             float edge = 1 + 0.45f * (fbm(lx * 5 + sd, ly * 5, 3) - 0.5f);
             uint8_t m; float l;
-            if (cr < edge) {
+            if (kind == TREE_PINE) { if (!pine_px(lx, ly, sd, &m, &l)) continue; }
+            else if (kind == TREE_BIRCH) { if (!birch_px(lx, ly, sd, &m, &l)) continue; }
+            else if (cr < edge) {
                 m = M_LEAF;
                 l = 0.55f + 0.35f * (fbm(lx * 8 + sd, ly * 8, 3) - 0.5f) - 0.35f * lx + 0.25f * (ly - 0.88f);
                 if (cr > edge - 0.12f) l -= 0.15f;
@@ -344,7 +383,7 @@ void view3d_draw(const Game *g, uint8_t fb[SCR_H][SCR_W], int vw) {
                 uint8_t m; uint32_t o = 2; float l;
                 if (OUT && isf) l = ground_tex(g, wx, wy, &m, &o);
                 else if (OUT && !(cxl >= 0 && cyl >= 0 && cxl < MAP_W && cyl < MAP_H && (g->flags[cyl][cxl] & F_INDOOR))) {
-                    l = sky_px(&sk, ang, cy - sy, cy, f, &m, &o, &z);
+                    l = sky_px(&sk, ang, g->facing * 1.5707963f, cy - sy, cy, f, &m, &o, &z);
                     G_lum[y][x] = l; G_mat[y][x] = m; G_z[y][x] = z; G_oid[y][x] = o;
                     continue;
                 }

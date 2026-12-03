@@ -48,3 +48,5 @@ Log of design decisions: date, decision, reason. Newest at the bottom.
 | 2026-12-02 | **Conversations are a choice of responses**, not typed keywords: number keys or Up/Down + Enter. New lines appear as NPCs mention things | admin: "conversations with npc's should be a choice of responses, rather than typing out". Replaces the typed-keyword design (mock-up H) |
 | 2026-12-02 | **Scroll of return**: read in the dungeon to go to town; a gate stays where you read it, and the town gate takes you back and closes. Sold by Brother Aldous for 25 gold, rare loot (weight 8) | admin: players will come back to town, and retracing steps is tedious ("yes add the scroll") |
 | 2026-12-02 | **Old Wenna identifies items for 15 gold** each | admin: "have one of the NPCs be able to identify items (at a cost)" |
+| 2026-12-02 | **Quieter moor**: at most 3 wild animals, none within 6 squares of the walls or 3 of the road, no packs, arrivals 1 in 200 turns | admin: "there's too many creatures near town" |
+| 2026-12-02 | **Three tree kinds** (broadleaf, pine, birch), grouped in stands by a fixed hash | admin: "have different varieties of trees, e.g. pine trees" |

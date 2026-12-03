@@ -17,7 +17,7 @@ Names (Fenwold, Marta, Brother Aldous, Hobb, Old Wenna, the Tithe) are placehold
 - Trees and the river block movement but not sight. Bumping gives a message ("The trees grow too thick to pass", "You'd rather not swim").
 - **Brush costs two turns a step**, so it is slower and hungrier than the road. Grass and road cost one.
 - Hunger, healing and timers run as in the dungeon. Food can be bought at the inn.
-- Only wild animals appear on the moor (jackal, newt, fox, coyote, gecko, giant rat, wolf, dingo), chosen with the same difficulty window as the dungeon at depth 0. A few start out on the moor, and new ones arrive 1 time in 70 turns, never inside the walls.
+- Only wild animals appear on the moor (jackal, newt, fox, coyote, gecko, giant rat, wolf, dingo), chosen with the same difficulty window as the dungeon at depth 0. *(Thinned in 0.6.1 after play-testing.)* Two start out on the moor. New ones arrive 1 time in 200 turns (the dungeon is 1 in 70), never more than three at once, always alone (no packs), and only on open ground at least six squares from the town walls and three from the road.
 
 ## Townsfolk and conversation
 
@@ -57,7 +57,7 @@ Old Wenna "remembers things". Once she mentions what you've **found**, the line 
 - Above the horizon on outdoor squares: sky shading, clouds, a far mountain range with snow on the higher tops, nearer hills, and the sun to the south-east. All of it is procedural, from the view angle, so it turns with you.
 - Ground: grass with blade noise, brush, a dirt road with stones, cart ruts and ragged grass edges, a rippling river with glints, and plank floors indoors.
 - Walls: grey stone for the town and ruin walls, plaster and dark timber with knee braces and windows for houses, and plank doors in timber frames.
-- Trees are drawn as billboards (a trunk and a noisy round crown), sorted far to near and depth-tested like the letters. They are inked with the same outline pass.
+- Trees are drawn as billboards in three kinds (0.6.2): round-crowned broadleaf, pine (four drooping tiers on a short trunk, taller) and birch (a pale marked trunk under a small light crown). The kind comes from a fixed hash of the square, in stands of about 4×3 squares where pines lead or are rare, so the same tree is always the same. They are sorted far to near and depth-tested like the letters. They are inked with the same outline pass.
 - New material ramps: sky, grass, dirt, water, leaf, plaster, mountain. The dungeon palettes are unchanged.
 - Cost: the skyline is worked out once per screen column. Outdoors takes about 1.3 times as long as a dungeon frame (6 ms on a desktop CPU; under QEMU arm64, 81 ms against 63 ms).
 

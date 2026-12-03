@@ -131,6 +131,8 @@ void game_input(Game *g, int cmd, int ch);
 char game_tile(const Game *g, int x, int y);
 int  game_blocks(char t);   /* stops sight: walls, closed doors */
 int  game_solid(char t);    /* stops movement: walls, closed doors, trees, water */
+enum { TREE_BROAD, TREE_PINE, TREE_BIRCH };
+int  game_tree_kind(int x, int y);       /* which kind of tree stands on a T_TREE square */
 const char *game_place(const Game *g);   /* "Fenwold Moor", or NULL in the dungeon */
 /* talk.c, for the renderer */
 const char *npc_name(const Game *g);     /* the NPC you are talking to: "Brother Aldous, keeper of the shrine" */
