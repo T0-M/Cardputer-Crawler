@@ -43,7 +43,7 @@ Movement uses the CardputerZero's printed arrows (**Fn + F X Z C**, or the arrow
 | `.` or `s` | rest / search one turn | | `\` | discoveries |
 | `o` / `c` | open / close the door ahead | | `h` | message history |
 | `Tab` | toggle minimap | | `M` | full map |
-| `S` | save and quit (the next start carries on) | | Esc | cancel a prompt or menu |
+| `S` | save and quit (the next start carries on) | | Esc | cancel a prompt or menu; otherwise the game menu (new game, save and quit, help) |
 | `O` | creatures as tiles / letters (remembered) | | `t` | throw (the way you face) |
 | Enter | pick up if anything is here, else step through a gate or take the stairs, else talk to who you face, else open the door ahead | | | |
 

@@ -763,6 +763,41 @@ void items_init(Game *g) {
     recalc_ac(g);
 }
 
+/* ---------- the Esc menu ---------- */
+void game_menu(Game *g) {
+    menu_start(g, MENU_GAME, "Menu");
+    menu_add(g, 'n', "New game (this one is lost)");
+    menu_add(g, 's', "Save and quit (pick up here next time)");
+    menu_add(g, 'h', "Help: the keys");
+}
+static void show_help(Game *g) {
+    static const char *const H[] = {
+        "\tMoving",
+        "Fn+F / Fn+X   forward / back",
+        "Fn+Z / Fn+C   turn left / right",
+        "Fn+B / Fn+N   strafe left / right (also Shift+Fn+Z/C)",
+        "Enter         pick up, gate, stairs, talk or open door",
+        "\tFighting and looking",
+        "walk into it or F: fight    t: throw    k: kick",
+        ";: look ahead    :: look here    s: search",
+        "\tItems",
+        ",: pick up    d: drop    i: inventory",
+        "e: eat    q: drink    r: read    \\: discoveries",
+        "w: wield    W: wear    T: take off",
+        "",
+        "\tEverything else",
+        "o / c: open / close door    < >: stairs    .: rest",
+        "Tab: minimap    M: map    h: messages",
+        "O: creatures as tiles or letters",
+        "Esc: this menu    S: save and quit",
+    };
+    menu_start(g, MENU_LIST, "Help");
+    for (size_t i = 0; i < sizeof H / sizeof H[0]; i++) {
+        if (H[i][0] == '\t' || !H[i][0]) menu_add(g, 0, H[i] + (H[i][0] != 0));
+        else { char b[MSG_LEN]; snprintf(b, sizeof b, "  %s", H[i]); menu_add(g, 0, b); }
+    }
+}
+
 static void ask_or_say(Game *g, int act, const char *q, const char *none) {
     if (!ask_item(g, act, q)) pline(g, "%s", none);
 }
@@ -875,6 +910,12 @@ static void chose(Game *g, int act, int slot) {
 void items_ui_key(Game *g, int ch) {
     if (g->ui_mode == UI_PROMPT) {
         int act = g->ui_act;
+        if (act == ACT_NEWGAME) {
+            ui_close(g);
+            if (ch == 'y') { game_new(g); pline(g, "You begin again."); }
+            else pline(g, "Never mind.");
+            return;
+        }
         if (act == ACT_EAT_FLOOR) {
             int fi = g->ui_count;
             if (ch == 'y') { ui_close(g); do_eat(g, -1, fi); }
@@ -909,6 +950,16 @@ void items_ui_key(Game *g, int ch) {
         if (pickup_one(g, fi)) g->ui_count++;
         if (floor_count(g, g->px, g->py) == 0) goto close;
         build_pickup_menu(g);
+        return;
+    }
+    if (g->menu_kind == MENU_GAME) {
+        if (ch == 'n') {
+            g->ui_mode = UI_PROMPT; g->ui_act = ACT_NEWGAME;
+            snprintf(g->ui_prompt, sizeof g->ui_prompt, "Start a new game? This one will be lost. [yn]");
+        }
+        else if (ch == 's') { ui_close(g); g->quit = 1; }
+        else if (ch == 'h') show_help(g);
+        else if (ch == 27 || ch == 13) ui_close(g);
         return;
     }
     if (g->menu_kind == MENU_PICK && ch >= 'a' && ch <= 'z') {

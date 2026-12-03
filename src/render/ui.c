@@ -296,7 +296,7 @@ static void draw_menu(const Game *g, uint8_t fb[SCR_H][SCR_W]) {
         if (g->menu_key[i]) {
             snprintf(line, sizeof line, "%c - %s", g->menu_key[i], g->menu_line[i]);
             text(fb, x0 + 7, y, line, PAL_WHITE);
-        } else text(fb, x0 + 5, y, g->menu_line[i], PAL_GOLD);    /* class heading */
+        } else text(fb, x0 + 5, y, g->menu_line[i], g->menu_line[i][0] == ' ' ? PAL_WHITE : PAL_GOLD);   /* heading, or an indented line */
     }
     char foot[64];
     if (pages > 1) snprintf(foot, sizeof foot, "(%d of %d)  space: more  Esc: close", g->menu_page + 1, pages);

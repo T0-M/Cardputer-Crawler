@@ -275,6 +275,13 @@ void game_init(Game *g, uint64_t seed) {
     game_update_vision(g);
 }
 
+void game_new(Game *g) {
+    uint64_t seed = g->seed * 6364136223846793005ull + (uint64_t)g->turn * 1442695040888963407ull + 1;
+    int mm = g->show_minimap;
+    game_init(g, seed);
+    g->show_minimap = mm;
+}
+
 /* stairs: keep the level you leave, then load or make the one you go to */
 static void change_level_at(Game *g, int to, int ax, int ay) {
     LevelSave *s = &g->saved[g->dlvl];
@@ -984,6 +991,11 @@ void game_input(Game *g, int cmd, int ch) {
     if (g->show_fullmap || g->show_history) {
         g->show_fullmap = 0; g->show_history = 0;
         if (cmd != CMD_QUIT) return;
+    }
+    if (g->ui_mode == UI_NONE && cmd == CMD_NONE && ch == 27) {   /* Esc: the game menu */
+        g->n_msgs = 0; g->msg_cur = 0;
+        game_menu(g);
+        return;
     }
     if (g->ui_mode == UI_TALK) {          /* a conversation takes every key, and no time */
         g->n_msgs = 0; g->msg_cur = 0;
