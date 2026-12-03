@@ -21,6 +21,8 @@ void lesshungry(Game *g, int n);
 void items_init(Game *g);
 void items_command(Game *g, int cmd);
 void items_ui_key(Game *g, int ch);
+void game_menu(Game *g);             /* items.c: the Esc menu */
+void game_new(Game *g);              /* game.c: abandon this game, start another */
 int  wep_damage(const Game *g);       /* rolls */
 int  wep_hitbon(const Game *g);
 void corpse_drop(Game *g, int sp, int x, int y);

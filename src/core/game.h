@@ -11,6 +11,7 @@
 #define INV_MAX 26
 #define MAX_LEV 10
 #define MENU_MAX 40
+#define MENU_PER 10     /* menu lines on a page */
 #define MSG_LEN 64
 #define MAX_MSGS 12
 #define HIST_LEN 16
@@ -65,10 +66,10 @@ enum { UHS_SATIATED, UHS_NOT_HUNGRY, UHS_HUNGRY, UHS_WEAK, UHS_FAINTING };
 /* what the next key goes to */
 enum { UI_NONE, UI_PROMPT, UI_MENU, UI_TALK };
 /* menu kinds: a plain list, or one where a letter picks an item for ui_act */
-enum { MENU_LIST, MENU_PICK, MENU_PICKUP };
+enum { MENU_LIST, MENU_PICK, MENU_PICKUP, MENU_GAME /* Esc: new game, save and quit, help */ };
 /* actions that take an item */
 enum { ACT_NONE, ACT_EAT, ACT_QUAFF, ACT_READ, ACT_WIELD, ACT_WEAR, ACT_TAKEOFF, ACT_DROP,
-       ACT_IDENTIFY, ACT_EAT_FLOOR, ACT_THROW };
+       ACT_IDENTIFY, ACT_EAT_FLOOR, ACT_THROW, ACT_NEWGAME };
 
 typedef struct {
     char tile[MAP_H][MAP_W];

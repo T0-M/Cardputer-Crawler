@@ -4,6 +4,7 @@
 #include "palette.h"
 #include "noise.h"
 #include "font5x8.h"
+#include "font6x10.h"
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
@@ -71,6 +72,22 @@ static int text(uint8_t fb[SCR_H][SCR_W], int x, int y, const char *s, uint8_t c
     return x;
 }
 
+/* the larger 6x10 font, for the message line, prompts and menus */
+static int text_big(uint8_t fb[SCR_H][SCR_W], int x, int y, const char *s, uint8_t c) {
+    for (; *s; s++, x += 6) {
+        unsigned char ch = (unsigned char)*s;
+        if (ch < 32 || ch > 126) continue;
+        for (int r = 0; r < 10; r++) for (int b = 0; b < 6; b++)
+            if (FONT6X10[ch - 32][r] >> (5 - b) & 1) put(fb, x + b, y + r, c);
+    }
+    return x;
+}
+/* large if it fits in maxw pixels, else the small font (one row lower, to sit on the same line) */
+static int text_fit(uint8_t fb[SCR_H][SCR_W], int x, int y, int maxw, const char *s, uint8_t c) {
+    if ((int)strlen(s) * 6 <= maxw) return text_big(fb, x, y, s, c);
+    return text(fb, x, y + 1, s, c);
+}
+
 static const char FACE_CH[4] = { 'N', 'E', 'S', 'W' };
 
 /* arrow pointing in a map direction, inside a cell of size cw x ch at (x,y) */
@@ -116,8 +133,13 @@ static void draw_map(const Game *g, uint8_t fb[SCR_H][SCR_W], int ox, int oy, in
             if (wallish(game_tile(g, mx + 1, my))) line(fb, x + cw - 1, y, x + cw - 1, y + ch - 1, PAL_MAPINK);
             if (t == T_DOOR_C) rect(fb, x + 1, y + 1, x + cw - 2, y + ch - 2, PAL_DOOR);
             if (t == T_DOOR_O) { rect(fb, x, y, x + 1, y + ch - 1, PAL_DOOR); }
-            if (t == T_DOWN || t == T_UP)
-                for (int k = 0; k < 3; k++) line(fb, x + 1 + k * (cw - 2) / 3, y + 1 + k * (ch - 2) / 3, x + cw - 2, y + 1 + k * (ch - 2) / 3, PAL_MAPINK);
+            if (t == T_DOWN || t == T_UP) {     /* an inked arrow filling the square: which way the stairs go */
+                static const uint8_t ARW[8] = { 0x18, 0x3c, 0x7e, 0xff, 0x18, 0x18, 0x18, 0x18 };   /* up; bit 7 = left */
+                for (int yy = 0; yy < ch; yy++) for (int xx = 0; xx < cw; xx++) {
+                    int r = yy * 8 / ch, b = xx * 8 / cw;
+                    if (ARW[r] >> (7 - b) & 1) put(fb, x + xx, t == T_DOWN ? y + ch - 1 - yy : y + yy, PAL_MAPINK);   /* short cells lose shaft, not tip */
+                }
+            }
             if (t == T_TREE && game_tree_kind(mx, my) == TREE_PINE) {   /* a little fir */
                 int c = x + cw / 2, h = ch - 2;
                 for (int r = 0; r < h; r++) { int w = r * (cw - 1) / (2 * h); line(fb, c - w, y + 1 + r, c + w, y + 1 + r, r == h - 1 || w == 0 ? PAL_MAPINK : PAL_PARCH0 + 1); put(fb, c - w, y + 1 + r, PAL_MAPINK); put(fb, c + w, y + 1 + r, PAL_MAPINK); }
@@ -286,17 +308,17 @@ static void draw_menu(const Game *g, uint8_t fb[SCR_H][SCR_W]) {
     rect(fb, x0, y0, x1, y1, PAL_INK);
     for (int x = x0; x <= x1; x++) { fb[y0][x] = PAL_DIM; fb[y1][x] = PAL_DIM; }
     for (int y = y0; y <= y1; y++) { fb[y][x0] = PAL_DIM; fb[y][x1] = PAL_DIM; }
-    text(fb, x0 + 5, y0 + 3, g->menu_title, PAL_GOLD);
+    text_fit(fb, x0 + 5, y0 + 2, x1 - x0 - 10, g->menu_title, PAL_GOLD);
     for (int x = x0 + 4; x <= x1 - 4; x += 2) put(fb, x, y0 + 12, PAL_DIM);
-    const int per = 13, pages = (g->menu_n + per - 1) / per;
+    const int per = MENU_PER, pages = (g->menu_n + per - 1) / per;
     int first = g->menu_page * per;
     for (int i = first; i < g->menu_n && i < first + per; i++) {
-        int y = y0 + 15 + (i - first) * 8;
+        int y = y0 + 14 + (i - first) * 10;
         char line[MSG_LEN + 8];
         if (g->menu_key[i]) {
             snprintf(line, sizeof line, "%c - %s", g->menu_key[i], g->menu_line[i]);
-            text(fb, x0 + 7, y, line, PAL_WHITE);
-        } else text(fb, x0 + 5, y, g->menu_line[i], PAL_GOLD);    /* class heading */
+            text_fit(fb, x0 + 5, y, x1 - x0 - 8, line, PAL_WHITE);
+        } else text_fit(fb, x0 + 3, y, x1 - x0 - 6, g->menu_line[i], g->menu_line[i][0] == ' ' ? PAL_WHITE : PAL_GOLD);   /* heading, or an indented line */
     }
     char foot[64];
     if (pages > 1) snprintf(foot, sizeof foot, "(%d of %d)  space: more  Esc: close", g->menu_page + 1, pages);
@@ -352,10 +374,10 @@ void render_frame(const Game *g, uint8_t fb[SCR_H][SCR_W]) {
     if (g->ui_mode == UI_MENU) draw_menu(g, fb);
     if (g->ui_mode == UI_TALK) { draw_talk(g, fb); return; }
     char page[128]; game_msg_page(g, page, sizeof page);
-    text(fb, 2, 1, page, PAL_TXT);
+    text_fit(fb, 2, 0, SCR_W - 2, page, PAL_TXT);
     if (g->ui_mode == UI_PROMPT) {          /* the question sits on its own strip under the messages */
-        rect(fb, 0, 10, SCR_W - 1, 19, PAL_INK);
-        text(fb, 2, 11, g->ui_prompt, PAL_GOLD);
+        rect(fb, 0, 10, SCR_W - 1, 20, PAL_INK);
+        text_fit(fb, 2, 10, SCR_W - 2, g->ui_prompt, PAL_GOLD);
     }
     rect(fb, 0, 150, SCR_W - 1, SCR_H - 1, PAL_INK);
     /* HP turns gold below 2/3 and red below 1/3 */

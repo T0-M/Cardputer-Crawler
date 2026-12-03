@@ -69,7 +69,7 @@ void pline(Game *g, const char *fmt, ...) {
     if (g->n_hist == HIST_LEN) { memmove(g->hist[0], g->hist[1], sizeof g->hist[0] * (HIST_LEN - 1)); g->n_hist--; }
     snprintf(g->hist[g->n_hist++], MSG_LEN, "%s", buf);
 }
-#define LINE_CHARS 63
+#define LINE_CHARS 53   /* the message line in the 6x10 font (a longer one alone drops to 5x8) */
 static int msg_page_end(const Game *g) {   /* index after the last message on the current page */
     int len = 0, i = g->msg_cur;
     for (; i < g->n_msgs; i++) {
@@ -273,6 +273,13 @@ void game_init(Game *g, uint64_t seed) {
         pline(g, "Ahead lies the walled town of Fenwold.");
     }
     game_update_vision(g);
+}
+
+void game_new(Game *g) {
+    uint64_t seed = g->seed * 6364136223846793005ull + (uint64_t)g->turn * 1442695040888963407ull + 1;
+    int mm = g->show_minimap;
+    game_init(g, seed);
+    g->show_minimap = mm;
 }
 
 /* stairs: keep the level you leave, then load or make the one you go to */
@@ -984,6 +991,11 @@ void game_input(Game *g, int cmd, int ch) {
     if (g->show_fullmap || g->show_history) {
         g->show_fullmap = 0; g->show_history = 0;
         if (cmd != CMD_QUIT) return;
+    }
+    if (g->ui_mode == UI_NONE && cmd == CMD_NONE && ch == 27) {   /* Esc: the game menu */
+        g->n_msgs = 0; g->msg_cur = 0;
+        game_menu(g);
+        return;
     }
     if (g->ui_mode == UI_TALK) {          /* a conversation takes every key, and no time */
         g->n_msgs = 0; g->msg_cur = 0;
