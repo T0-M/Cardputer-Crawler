@@ -449,6 +449,37 @@ int main(void) {
       }
       CHECK(hit && hurt);
       key(&g, CMD_TURN_L, 0); CHECK(!g.fx_hit && !g.fx_hurt); }
+    /* --- save and restore --- */
+    {
+        static Game sv;
+        const char *path = "bin/save_test.sav";
+        game_test_map = 0; game_init(&g, 77); to_dungeon(&g);
+        for (int i = 0; i < 6; i++) game_command(&g, i % 3 ? CMD_FWD : CMD_TURN_R);
+        g.gold = 321;
+        CHECK(game_save(&g, path) == 0);
+        sv = g;                                         /* the game as it was saved */
+        uint64_t r = rng_state();
+        memset(&h, 0xAB, sizeof h);
+        CHECK(game_restore(&h, path) == 0);
+        CHECK(rng_state() == r);
+        CHECK(h.px == sv.px && h.py == sv.py && h.facing == sv.facing && h.dlvl == sv.dlvl);
+        CHECK(h.gold == 321 && h.turn == sv.turn && h.hp == sv.hp && h.seed == sv.seed);
+        CHECK(!memcmp(h.tile, sv.tile, sizeof h.tile) && !memcmp(h.saved, sv.saved, sizeof h.saved));
+        CHECK(!memcmp(h.inv, sv.inv, sizeof h.inv) && h.n_mon == sv.n_mon);
+        CHECK(msgs_contain(&h, "Welcome back"));
+        /* the restored game plays on exactly as the saved one would */
+        game_command(&sv, CMD_WAIT); uint64_t r1 = rng_state();
+        rng_set_state(r); game_command(&h, CMD_WAIT);
+        CHECK(rng_state() == r1 && h.turn == sv.turn && h.hp == sv.hp);
+        /* a bad file is refused and leaves the game alone */
+        FILE *f = fopen(path, "r+b"); if (f) { fputc('X', f); fclose(f); }
+        h.gold = 5; CHECK(game_restore(&h, path) == -1 && h.gold == 5);
+        CHECK(game_restore(&h, "bin/no_such.sav") == -1);
+        /* a dead hero is not restored */
+        g.state = STATE_DEAD; CHECK(game_save(&g, path) == 0); CHECK(game_restore(&h, path) == -1);
+        remove(path);
+        game_test_map = 1;
+    }
     printf("%d/%d checks passed\n", checks - fails, checks);
     return fails != 0;
 }

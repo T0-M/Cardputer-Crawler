@@ -4,7 +4,7 @@
 set -e
 VER=${1:-0.6.2}
 PKG=cardputer-crawler
-SRC="src/core/game.c src/core/items.c src/core/mklev.c src/core/obj.c src/core/monst.c src/core/rng.c src/core/overworld.c src/core/talk.c src/render/noise.c src/render/palette.c src/render/view3d.c src/render/ui.c src/render/fx.c src/keymap.c src/main.c"
+SRC="src/core/game.c src/core/items.c src/core/mklev.c src/core/obj.c src/core/monst.c src/core/rng.c src/core/overworld.c src/core/talk.c src/core/save.c src/render/noise.c src/render/palette.c src/render/view3d.c src/render/ui.c src/render/fx.c src/keymap.c src/main.c"
 mkdir -p dist
 build() {   # arch cc cflags
     arch=$1; cc=$2; shift 2

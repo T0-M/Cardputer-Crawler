@@ -125,6 +125,9 @@ typedef struct {
 /* game_test_map = 1 before game_init: the fixed test levels instead of generated ones */
 extern int game_test_map;
 void game_init(Game *g, uint64_t seed);
+/* save.c: one saved game. 0 on success, -1 if it could not be written / no usable save */
+int  game_save(const Game *g, const char *path);
+int  game_restore(Game *g, const char *path);
 void game_command(Game *g, int cmd);
 /* cmd from the keymap plus the raw character, which prompts and menus use (27 Esc, 13 Enter) */
 void game_input(Game *g, int cmd, int ch);
